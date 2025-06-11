@@ -52,7 +52,7 @@ class LoginScreen extends StatelessWidget {
     return FlutterLogin(
       title: Constants.appName,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      logo: const AssetImage('assets/images/ecorp.png'),
+      logo: const AssetImage('assets/images/aita.png'),
       backgroundImage: const AssetImage('assets/images/bgr.jpg'),
       logoTag: Constants.logoTag,
       titleTag: Constants.titleTag,

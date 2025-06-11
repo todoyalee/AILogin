@@ -449,7 +449,7 @@ void main() {
         onSignup: (data) => null,
         onLogin: (data) => null,
         onRecoverPassword: (data) => null,
-        logo: const AssetImage('assets/images/ecorp.png'),
+        logo: const AssetImage('assets/images/aita.png'),
       ),
     );
     await tester.pumpWidget(flutterLogin);
@@ -845,7 +845,7 @@ void main() {
         onSignup: (data) => null,
         onLogin: (data) => null,
         onRecoverPassword: (data) => null,
-        logo: const AssetImage('assets/images/ecorp.png'),
+        logo: const AssetImage('assets/images/aita.png'),
         title: 'Yang2020',
       ),
     );
