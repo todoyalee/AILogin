@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'dashboard_screen.dart';
 import 'login_screen.dart';
 import 'transition_route_observer.dart';
+import 'package:dali/lib/one.dart';
 
 void main() {
   SystemChrome.setSystemUIOverlayStyle(
@@ -11,8 +12,8 @@ void main() {
           SystemUiOverlayStyle.dark.systemNavigationBarColor,
     ),
   );
-  runApp(const MyApp());
-}
+  // runApp(const MyApp());
+runApp(const MyApp());}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

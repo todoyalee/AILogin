@@ -9,6 +9,8 @@ environment:
 
 dependencies:
   cupertino_icons: ^1.0.3
+  ffmpeg_kit_flutter_new: ^1.6.1
+  file_picker: ^10.2.0
   flutter:
     sdk: flutter
   flutter_login:
