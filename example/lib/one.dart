@@ -11,6 +11,8 @@ import 'package:saver_gallery/saver_gallery.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+enum EditorMode { draw, movePlayer, idle }
+enum DrawingType { freehand, arrow }
 
 
 class ArrowOverlay {
@@ -29,6 +31,37 @@ class ArrowOverlay {
   });
 }
 
+class ArrowFigure {
+  Offset position;
+  double startTime;
+  double endTime;
+  double size;
+  double rotation; // angle in radians
+
+  ArrowFigure({
+    required this.position,
+    required this.startTime,
+    required this.endTime,
+    this.size = 50,
+    this.rotation = 0,
+  });
+
+  ArrowFigure copyWith({
+    Offset? position,
+    double? startTime,
+    double? endTime,
+    double? size,
+    double? rotation,
+  }) {
+    return ArrowFigure(
+      position: position ?? this.position,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      size: size ?? this.size,
+      rotation: rotation ?? this.rotation,
+    );
+  }
+}
 
 
 class PlayerFigure {
@@ -79,6 +112,10 @@ class DrawingElement {
   final double startTime, endTime;
   final Color color;
   final double strokeWidth;
+    final DrawingType type;
+      final DateTime createdAt; // 👈 Add this
+
+
 
   DrawingElement({
     required this.points,
@@ -86,7 +123,9 @@ class DrawingElement {
     required this.endTime,
     this.color = Colors.red,
     this.strokeWidth = 3.0,
-  });
+      required this.type, required DateTime createdAt,        
+
+  }) : createdAt = DateTime.now();
 }
 
 class VE2 extends StatefulWidget {
@@ -100,7 +139,6 @@ class _VE2State extends State<VE2> {
   List<PlayerFigure> players = [];
   List<DrawingElement> drawings = [];
   List<Offset> currentDrawing = [];
-  //List<Arrow> arrows = [];
 List<ArrowOverlay> arrows = [];
   double playbackSpeed = 1.0;
   bool isFrameByFrame = false;
@@ -114,18 +152,19 @@ List<ArrowOverlay> arrows = [];
   int nextPlayerNumber = 1;
   bool showPlayerControls = false;
 Timer? _videoRefreshTimer;
+EditorMode _mode = EditorMode.idle;
+
 
 
 @override
 void initState() {
   super.initState();
 
-  // Refresh UI every 100ms if video is playing
   _videoRefreshTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
     if (_controller != null &&
         _controller!.value.isInitialized &&
         _controller!.value.isPlaying) {
-      setState(() {}); // Force redraw for player updates
+      setState(() {}); 
     }
   });
 }
@@ -187,6 +226,26 @@ void dispose() {
     _controller?.setPlaybackSpeed(s);
     setState(() {});
   }
+
+  void addArrow2() {
+  if (_controller == null || !_controller!.value.isInitialized) return;
+
+  final now = _controller!.value.position.inSeconds.toDouble();
+
+  // Find a position that doesn't overlap existing arrows or players, or just pick a default position
+  Offset newPosition = Offset(150, 150);
+
+  arrows.add(ArrowFigure(
+    position: newPosition,
+    startTime: now,
+    endTime: _controller!.value.duration.inSeconds.toDouble(),
+    size: 60,
+    rotation: 0,
+  ) as ArrowOverlay);
+
+  setState(() {});
+}
+
 void addPlayer() {
   if (_controller == null || !_controller!.value.isInitialized) return;
 
@@ -212,7 +271,8 @@ void addPlayer() {
   final newPlayer = PlayerFigure(
     position: newPosition,
     startTime: now,
-endTime: now + 99999,  // Arbitrary long lifetime
+  endTime: _controller!.value.duration.inSeconds.toDouble(), 
+
     playerNumber: nextPlayerNumber++,
     jerseyColor: Colors.primaries[nextPlayerNumber % Colors.primaries.length],
   );
@@ -223,31 +283,6 @@ endTime: now + 99999,  // Arbitrary long lifetime
     showPlayerControls = true;
   });
 }
-
-// void addArrow() {
-//   if (_controller == null || !_controller!.value.isInitialized) return;
-
-//   final offsetX = 150.0 + arrows.length * 50.0; // space out arrows horizontally
-//   final offsetY = 150.0; // fixed vertical position
-
-//   final now = _controller!.value.position.inSeconds.toDouble();
-
-//   final newArrow = Arrow(
-//     position: Offset(offsetX, offsetY),
-//     startTime: now,
-//     endTime: now + double.infinity,
-//     size: 40.0,
-//     color: Colors.red,  // you can customize color or make it selectable
-//   );
-
-//   setState(() {
-//     arrows.add(newArrow);
-//     // Optionally, if you want to select it or open controls:
-//     // selectedArrow = newArrow;
-//     // showArrowControls = true;
-//   });
-// }
-
 
 
 
@@ -310,7 +345,11 @@ void addArrow() {
     drawings.add(DrawingElement(
       points: List.from(currentDrawing),
       startTime: now,
-      endTime: now + 5.0,
+    endTime: _controller!.value.duration.inSeconds.toDouble(), // Show until end of video
+          createdAt: DateTime.now(),
+
+          type: DrawingType.freehand, 
+
       color: currentDrawingColor,
       strokeWidth: currentStrokeWidth,
     ));
@@ -326,16 +365,14 @@ void addArrow() {
     final temp = await getTemporaryDirectory();
     final originalFile = File(_videoPath!);
     final originalDir = originalFile.parent.path;
-    final outPath = '$originalDir/edited_video_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    final outPath = '$originalDir/dalou_${DateTime.now().millisecondsSinceEpoch}.mp4';
 
-    // Create a directory for frame overlays
     final overlaysDir = Directory('${temp.path}/overlays');
     if (await overlaysDir.exists()) {
       await overlaysDir.delete(recursive: true);
     }
     await overlaysDir.create();
 
-    // Generate overlay images for each frame that has modifications
     Map<int, List<int>> frameOverlays = {};
 
     // Process players
@@ -351,7 +388,6 @@ void addArrow() {
       }
     }
 
-    // Process drawings
     for (var drawing in drawings) {
       final startFrame = (drawing.startTime / frameDuration).floor();
       final endFrame = (drawing.endTime / frameDuration).ceil();
@@ -360,7 +396,6 @@ void addArrow() {
         if (frame >= 0 && frame < frameTimes.length) {
           final overlay = await _createDrawingOverlay(drawing, _controller!.value.size);
           if (frameOverlays.containsKey(frame)) {
-            // Combine with existing overlay if needed
             frameOverlays[frame] = overlay;
           } else {
             frameOverlays[frame] = overlay;
@@ -369,18 +404,15 @@ void addArrow() {
       }
     }
 
-    // Save all overlay images
     for (var entry in frameOverlays.entries) {
       final path = '${overlaysDir.path}/overlay_${entry.key}.png';
       await File(path).writeAsBytes(entry.value);
     }
 
-    // Build FFmpeg command to apply overlays at precise times
     String filterComplex = '';
     List<String> overlayInputs = [];
     int overlayCount = 0;
 
-    // Sort frames by time
     var sortedFrames = frameOverlays.keys.toList()..sort();
 
     for (int frame in sortedFrames) {
@@ -396,7 +428,6 @@ void addArrow() {
       overlayCount++;
     }
 
-    // Final command
     final inputs = ['-i', '$_videoPath', ...overlayInputs].join(' ');
     final mapOutput = overlayCount > 0 
       ? '-map [tmp${overlayCount - 1}] -map 0:a?'
@@ -433,14 +464,6 @@ void addArrow() {
     final size = player.size;
     final center = player.position;
 
-    // Draw player body (circle)
-    canvas.drawCircle(
-      center, 
-      size / 2, 
-      Paint()..color = player.jerseyColor.withOpacity(0.7)
-    );
-
-    // Draw player number
     final textPainter = TextPainter(
       text: TextSpan(
         text: player.playerNumber.toString(),
@@ -455,13 +478,13 @@ void addArrow() {
     textPainter.layout();
     textPainter.paint(
       canvas, 
+      
       Offset(
         center.dx - textPainter.width / 2,
         center.dy - textPainter.height / 2,
       ),
     );
 
-    // Draw direction indicator if moving
     if (player.isMoving && player.moveTarget != null) {
       final angle = atan2(
         player.moveTarget!.dy - center.dy,
@@ -488,11 +511,12 @@ void addArrow() {
     return byteData!.buffer.asUint8List();
   }
 
+  
+
   Future<List<int>> _createDrawingOverlay(DrawingElement drawing, Size videoSize) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
-    // Draw all points
     final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
     for (final point in drawing.points.skip(1)) {
       path.lineTo(point.dx, point.dy);
@@ -524,6 +548,10 @@ Future<List<int>> _createArrowOverlay(
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
 
+
+
+  
+
   final paint = Paint()
     ..color = color
     ..strokeWidth = 3
@@ -535,14 +563,11 @@ Future<List<int>> _createArrowOverlay(
 
   final center = position;
 
-  // Draw an arrow pointing to the right, centered at `position`
   final path = Path();
 
-  // Arrow shaft: a horizontal line centered vertically
   path.moveTo(center.dx - size / 2, center.dy);
   path.lineTo(center.dx + size / 2 * 0.7, center.dy);
 
-  // Arrow head - two lines forming a V at the end of shaft
   final arrowHeadSize = size * 0.3;
   path.moveTo(center.dx + size / 2 * 0.7, center.dy);
   path.lineTo(center.dx + size / 2 * 0.7 - arrowHeadSize, center.dy - arrowHeadSize);
@@ -552,7 +577,6 @@ Future<List<int>> _createArrowOverlay(
 
   canvas.drawPath(path, paint);
 
-  // Optional: Fill a small circle at the arrow base (like a dot)
   canvas.drawCircle(center, size * 0.05, Paint()..color = color);
 
   final picture = recorder.endRecording();
@@ -613,6 +637,19 @@ Future<List<int>> _createArrowOverlay(
             icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
             onPressed: toggleFrameByFrame,
           ),
+          IconButton(
+  icon: Icon(
+    _mode == EditorMode.draw ? Icons.edit : Icons.open_with,
+    color: Colors.white,
+  ),
+  onPressed: () {
+    setState(() {
+      _mode = _mode == EditorMode.draw ? EditorMode.movePlayer : EditorMode.draw;
+    });
+  },
+  tooltip: 'Toggle Draw/Move Mode',
+),
+
         ],
       ),
       body: _controller == null || !_controller!.value.isInitialized
@@ -620,26 +657,25 @@ Future<List<int>> _createArrowOverlay(
           : Stack(
               children: [
                 GestureDetector(
-                  onTapDown: (details) {
-                    if (selectedPlayer != null) {
-                      _setPlayerMovement(details.localPosition);
-                    }
-                  },
-                  onPanStart: (details) {
-                    if (selectedPlayer == null) {
-                      startDrawing(details.localPosition);
-                    }
-                  },
-                  onPanUpdate: (details) {
-                    if (selectedPlayer != null) {
-                      _updatePlayerPosition(details.localPosition);
-                    } else if (isDrawing) {
-                      updateDrawing(details.localPosition);
-                    }
-                  },
-                  onPanEnd: (details) {
-                    endDrawing();
-                  },
+                  
+                 onPanStart: (details) {
+  if (_mode == EditorMode.draw) {
+    startDrawing(details.localPosition);
+  }
+},
+
+onPanUpdate: (details) {
+  if (_mode == EditorMode.draw && isDrawing) {
+    updateDrawing(details.localPosition);
+  } else if (_mode == EditorMode.movePlayer && selectedPlayer != null) {
+    _updatePlayerPosition(details.localPosition);
+  }
+},
+
+onPanEnd: (details) {
+  endDrawing();
+},
+
                   child: Stack(
                     children: [
                       AspectRatio(
@@ -648,6 +684,7 @@ Future<List<int>> _createArrowOverlay(
                       ),
                       CustomPaint(
                         painter: DrawingPainter(
+                              isVideoPaused: _controller != null && !_controller!.value.isPlaying, 
                           currentDrawing: currentDrawing,
                           drawings: drawings,
                           currentTime: _controller?.value.position.inSeconds.toDouble() ?? 0,
@@ -673,7 +710,7 @@ Future<List<int>> _createArrowOverlay(
                           left: currentPos.dx - player.size / 2,
                           top: currentPos.dy - player.size / 2,
                           child: GestureDetector(
-                            onTap: () => _handlePlayerTap(player),
+                            // onTap: () => _handlePlayerTap(player),
                             // 
                         onPanUpdate: (details) {
   setState(() {
@@ -685,36 +722,12 @@ Future<List<int>> _createArrowOverlay(
 },
 
 child:
-
-//                             child: Container(
-                              
-//                               // color: Colors.black,
-//                               width: player.size+25, // or any larger multiplier
-// height: player.size +25,
-//                               decoration: BoxDecoration(
-                              
-//                                 color: player.jerseyColor.withOpacity(0.7),
-//                                 shape: BoxShape.rectangle,
-//                                 border: Border.all(
-//                                   color: selectedPlayer == player ? Colors.yellow : Colors.transparent,
-//                                   width: 3,
-//                                 ),
-//                               ),
-//                               child:
-                              
-                              
+              
                                Center(
                                 child: Image(image: AssetImage("assets/images/player1.png"),fit: BoxFit.fill,
                                 color: Colors.black,
                                 width: 90,height: 90,)
-                                                                // child: Text(
-                                //   player.playerNumber.toString(),
-                                //   style: TextStyle(
-                                //     color: Colors.white,
-                                //     fontSize: player.sizer * 0.4,
-                                //     fontWeight: FontWeight.bold,
-                                //   ),
-                                // ),
+                                                               
                               ),
                           //  ),
                           ),
@@ -864,12 +877,17 @@ class DrawingPainter extends CustomPainter {
   final double currentTime;
   final Color color;
   final double strokeWidth;
+    final bool isVideoPaused; // 👈 ADD THIS LINE
+
+  
 
   DrawingPainter({
     required this.currentDrawing,
     required this.drawings,
     required this.currentTime,
     required this.color,
+        required this.isVideoPaused, // 👈 AND THIS
+
     required this.strokeWidth,
   });
 
@@ -892,23 +910,29 @@ class DrawingPainter extends CustomPainter {
     }
 
     // Draw all saved drawings that are active at current time
-    for (final drawing in drawings) {
-      // if (currentTime >= drawing.startTime && currentTime <= drawing.endTime) {
-        final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
-        for (final point in drawing.points.skip(1)) {
-          path.lineTo(point.dx, point.dy);
-        }
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = drawing.color
-            ..strokeWidth = drawing.strokeWidth
-            ..style=PaintingStyle.stroke
-            ..strokeCap= StrokeCap.round,
-        );
-      }
-    
+  for (final drawing in drawings) {
+  final shouldShow = currentTime >= drawing.startTime && currentTime <= drawing.endTime;
+
+  // 👇 Show recently created drawings for 5 seconds if video is paused
+  final isRecentlyDrawn = isVideoPaused &&
+      DateTime.now().difference(drawing.createdAt).inSeconds < 5;
+
+  if (shouldShow || isRecentlyDrawn) {
+    final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
+    for (final point in drawing.points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = drawing.color
+        ..strokeWidth = drawing.strokeWidth
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
   }
+}}
+
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
@@ -1061,6 +1085,7 @@ class PlayerControls extends StatelessWidget {
                   if (value != null) onDurationChanged(value);
                 },
               ),
+              
             ],
           ),
         ],
