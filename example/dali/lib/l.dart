@@ -1,9 +1,10 @@
+import 'package:dali/f.dart';
+import 'package:dali/s.dart';
 import 'package:flutter/material.dart';
-// import 'package:dali/design_course/home_design_course.dart';
+import 'package:dali/design_course/home_design_course.dart';
 import 'package:dali/f.dart';
 import 'package:dali/s.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
-import 'package:dali/design_course/home_design_course.dart';
 
 
 class LoginScreen extends StatefulWidget {
@@ -60,8 +61,8 @@ late Animation<double> _spinAnimation;
 
 
     _bgColorAnimation = ColorTween(
-     begin: Color(0xFF121212), // Stadium night
-      end: Color(0xFF1E5631),   //  // Grass green
+      begin: Color(0xFF121212), // Stadium night
+      end: Color(0xFF1E5631)    // Grass green
     ).animate(_controller);
 
     _headerTextAnimation = Tween<double>(begin: 0, end: 1).animate(
@@ -102,7 +103,6 @@ late Animation<double> _spinAnimation;
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 1000),
           pageBuilder: (context, animation, secondaryAnimation) => 
-              // FootballMatchHomeScreen(),
               FootballMatchHomeScreen(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
@@ -122,15 +122,15 @@ late Animation<double> _spinAnimation;
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Invalid credentials'),
-          backgroundColor: Colors.blueGrey,
-          behavior: SnackBarBehavior.floating,
-          shape: StadiumBorder(),
-          margin: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
-        ),
-      );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text('Invalid credentials'),
+      //     backgroundColor: Colors.yellow,
+      //     behavior: SnackBarBehavior.floating,
+      //     shape: StadiumBorder(),
+      //     margin: EdgeInsets.symmetric(vertical: 400, horizontal: 400),
+      //   ),
+      // );
     }
   }
 
@@ -351,7 +351,7 @@ late Animation<double> _spinAnimation;
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) =>  SignUpScreen()),
+                  MaterialPageRoute(builder: (context) => SignUpScreen()),
                 );
               },
               child: RichText(

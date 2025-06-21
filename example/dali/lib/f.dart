@@ -65,15 +65,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   Future<void> _resetPassword() async {
     if (_emailController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please enter your email'),
-          backgroundColor: Colors.blueGrey,
-          behavior: SnackBarBehavior.floating,
-          shape: StadiumBorder(),
-          margin: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
-        ),
-      );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text('Please enter your email'),
+      //     backgroundColor: Colors.yellow,
+      //     behavior: SnackBarBehavior.floating,
+      //     shape: StadiumBorder(),
+      //     margin: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
+      //   ),
+      // );
       return;
     }
 

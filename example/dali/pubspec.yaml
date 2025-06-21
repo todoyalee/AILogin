@@ -38,6 +38,12 @@ dependencies:
   font_awesome_flutter: ^10.8.0
   flutter_login: ^5.0.0
   animated_text_kit: ^4.2.3
+  onboarding: ^4.0.2
+  lottie: ^3.3.1
+  google_fonts: ^6.2.1
+  flutter_launcher_icons: ^0.14.4
+  provider: ^6.1.5
+  introduction_screen: ^3.1.17
 
 dev_dependencies:
   flutter_test:
@@ -59,7 +65,12 @@ dev_dependencies:
   image_picker: ^1.1.2
   image: ^4.5.4
   permission_handler: ^12.0.0+1
-  lottie: ^3.3.1
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/aita.png"
+  adaptive_icon_foreground: "assets/images/aita.png"
 
 
 # For information on the generic Dart part of this file, see the
@@ -73,6 +84,10 @@ flutter:
     - assets/vv.json
     - assets/c2.json
     - assets/s.json
+    - assets/onee.json
+    - assets/twoo.json
+    - assets/three.json
+    - assets/fourr.json
     - assets/design_course/
     - assets/images/g.png
     - assets/images/manchester_city.png

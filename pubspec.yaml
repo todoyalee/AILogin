@@ -12,6 +12,7 @@ dependencies:
   another_transformer_page_view: ^2.0.0
   flutter:
     sdk: flutter
+  flutter_cube: ^0.1.1
   font_awesome_flutter: ^10.0.0
   intl_phone_number_input: ^0.7.4
   lottie: ^3.3.1
