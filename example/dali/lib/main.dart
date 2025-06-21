@@ -4,6 +4,9 @@ import 'package:dali/lib/dashboard_screen.dart';
 import 'package:dali/lib/login_screen.dart';
 import 'package:dali/lib/transition_route_observer.dart';
 import 'package:dali/one.dart';
+import 'package:dali/cube3.dart';
+
+import 'package:dali/oone.dart';
 
 void main() {
   SystemChrome.setSystemUIOverlayStyle(
@@ -60,8 +63,8 @@ class MyApp extends StatelessWidget {
       navigatorObservers: [TransitionRouteObserver()],
       initialRoute: LoginScreen.routeName,
       routes: {
-        LoginScreen.routeName: (context) => const LoginScreen(),
-        DashboardScreen.routeName: (context) =>  VE2(),
+        LoginScreen.routeName: (context) =>  Football3DOnboarding(),
+        DashboardScreen.routeName: (context) =>  Football3DOnboarding(),
       },
     );
   }
