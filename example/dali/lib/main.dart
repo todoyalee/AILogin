@@ -5,16 +5,19 @@ import 'package:dali/lib/login_screen.dart';
 import 'package:dali/lib/transition_route_observer.dart';
 import 'package:dali/one.dart';
 import 'package:dali/cube3.dart';
+import 'package:dali/Lneurone.dart';
+
+// import 'package:dali/neurone.dart';
 // import 'package:dali/maybe.dart';
 
 import 'package:dali/oone.dart';
 // import 'package:dali/onboarding.dart';
 // import 'package:dali/hope.dart';
-import 'package:dali/hope2.dart';
+// import 'package:dali/hope2.dart';
 // import 'package:dali/hope3.dart';
 // import 'package:dali/hope4.dart';
 
-
+// import 'package:dali/subNeurone.dart';
 
 void main() {
   SystemChrome.setSystemUIOverlayStyle(
@@ -27,7 +30,11 @@ void main() {
   
   // runApp( FootballARApp());
 
-  runApp( FootballARApp());
+  // runApp( FootballARApp());
+    // runApp( NeuronOnboardingApp());
+    runApp( FootballARApp());
+
+  
 }
 
 class MyApp extends StatelessWidget {
