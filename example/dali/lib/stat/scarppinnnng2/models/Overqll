@@ -1,0 +1,207 @@
+class PlayerStats {
+  final int goals;
+  final int penalty;
+  final int assists;
+  final int redCards;
+  final int yellowCards;
+  final int shots;
+  final int shotsOnTarget;
+  final int dribble;
+  final int dribbleSucc;
+  final int clearances;
+  final int blockedShots;
+  final int tackles;
+  final int passes;
+  final int passesAccuracy;
+  final int keyPasses;
+  final int crosses;
+  final int crossesAccuracy;
+  final int longBalls;
+  final int longBallsAccuracy;
+  final int duels;
+  final int duelsWon;
+  final int fouls;
+  final int wasFouled;
+  final int goalsAgainst;
+  final int interceptions;
+  final int offsides;
+  final int yellow2redCards;
+  final int cornerKicks;
+  final int ballPossession;
+  final int freekicks;
+  final int freekickGoals;
+  final int hitWoodwork;
+  final int fastbreaks;
+  final int fastbreakShots;
+  final int fastbreakGoals;
+  final int possLosts;
+  final int matches;
+  final DateTime updatedAt;
+  final Competitor competitor;
+
+  PlayerStats({
+    required this.goals,
+    required this.penalty,
+    required this.assists,
+    required this.redCards,
+    required this.yellowCards,
+    required this.shots,
+    required this.shotsOnTarget,
+    required this.dribble,
+    required this.dribbleSucc,
+    required this.clearances,
+    required this.blockedShots,
+    required this.tackles,
+    required this.passes,
+    required this.passesAccuracy,
+    required this.keyPasses,
+    required this.crosses,
+    required this.crossesAccuracy,
+    required this.longBalls,
+    required this.longBallsAccuracy,
+    required this.duels,
+    required this.duelsWon,
+    required this.fouls,
+    required this.wasFouled,
+    required this.goalsAgainst,
+    required this.interceptions,
+    required this.offsides,
+    required this.yellow2redCards,
+    required this.cornerKicks,
+    required this.ballPossession,
+    required this.freekicks,
+    required this.freekickGoals,
+    required this.hitWoodwork,
+    required this.fastbreaks,
+    required this.fastbreakShots,
+    required this.fastbreakGoals,
+    required this.possLosts,
+    required this.matches,
+    required this.updatedAt,
+    required this.competitor,
+  });
+
+  factory PlayerStats.fromJson(Map<String, dynamic> json) {
+    return PlayerStats(
+      goals: json['goals'],
+      penalty: json['penalty'],
+      assists: json['assists'],
+      redCards: json['redCards'],
+      yellowCards: json['yellowCards'],
+      shots: json['shots'],
+      shotsOnTarget: json['shotsOnTarget'],
+      dribble: json['dribble'],
+      dribbleSucc: json['dribbleSucc'],
+      clearances: json['clearances'],
+      blockedShots: json['blockedShots'],
+      tackles: json['tackles'],
+      passes: json['passes'],
+      passesAccuracy: json['passesAccuracy'],
+      keyPasses: json['keyPasses'],
+      crosses: json['crosses'],
+      crossesAccuracy: json['crossesAccuracy'],
+      longBalls: json['longBalls'],
+      longBallsAccuracy: json['longBallsAccuracy'],
+      duels: json['duels'],
+      duelsWon: json['duelsWon'],
+      fouls: json['fouls'],
+      wasFouled: json['wasFouled'],
+      goalsAgainst: json['goalsAgainst'],
+      interceptions: json['interceptions'],
+      offsides: json['offsides'],
+      yellow2redCards: json['yellow2redCards'],
+      cornerKicks: json['cornerKicks'],
+      ballPossession: json['ballPossession'],
+      freekicks: json['freekicks'],
+      freekickGoals: json['freekickGoals'],
+      hitWoodwork: json['hitWoodwork'],
+      fastbreaks: json['fastbreaks'],
+      fastbreakShots: json['fastbreakShots'],
+      fastbreakGoals: json['fastbreakGoals'],
+      possLosts: json['possLosts'],
+      matches: json['matches'],
+      updatedAt: DateTime.parse(json['updatedAt']),
+      competitor: Competitor.fromJson(json['competitor']),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'goals': goals,
+      'penalty': penalty,
+      'assists': assists,
+      'redCards': redCards,
+      'yellowCards': yellowCards,
+      'shots': shots,
+      'shotsOnTarget': shotsOnTarget,
+      'dribble': dribble,
+      'dribbleSucc': dribbleSucc,
+      'clearances': clearances,
+      'blockedShots': blockedShots,
+      'tackles': tackles,
+      'passes': passes,
+      'passesAccuracy': passesAccuracy,
+      'keyPasses': keyPasses,
+      'crosses': crosses,
+      'crossesAccuracy': crossesAccuracy,
+      'longBalls': longBalls,
+      'longBallsAccuracy': longBallsAccuracy,
+      'duels': duels,
+      'duelsWon': duelsWon,
+      'fouls': fouls,
+      'wasFouled': wasFouled,
+      'goalsAgainst': goalsAgainst,
+      'interceptions': interceptions,
+      'offsides': offsides,
+      'yellow2redCards': yellow2redCards,
+      'cornerKicks': cornerKicks,
+      'ballPossession': ballPossession,
+      'freekicks': freekicks,
+      'freekickGoals': freekickGoals,
+      'hitWoodwork': hitWoodwork,
+      'fastbreaks': fastbreaks,
+      'fastbreakShots': fastbreakShots,
+      'fastbreakGoals': fastbreakGoals,
+      'possLosts': possLosts,
+      'matches': matches,
+      'updatedAt': updatedAt.toIso8601String(),
+      'competitor': competitor.toJson(),
+    };
+  }
+}
+
+class Competitor {
+  final String id;
+  final String countryId;
+  final String competitionId;
+  final String name;
+  final String shortName;
+
+  Competitor({
+    required this.id,
+    required this.countryId,
+    required this.competitionId,
+    required this.name,
+    required this.shortName,
+  });
+
+  factory Competitor.fromJson(Map<String, dynamic> json) {
+    return Competitor(
+      id: json['id'],
+      countryId: json['countryId'],
+      competitionId: json['competitionId'],
+      name: json['name'],
+      shortName: json['shortName'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'countryId': countryId,
+      'competitionId': competitionId,
+      'name': name,
+      'shortName': shortName,
+    };
+  }
+}

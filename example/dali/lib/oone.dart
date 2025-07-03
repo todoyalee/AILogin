@@ -7,6 +7,8 @@ import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:saver_gallery/saver_gallery.dart';
 import 'dart:math' as math;
 
@@ -306,107 +308,176 @@ class _MVEState extends State<MVE> {
     setState(() {});
   }
 
- 
-  Future<void> exportVideo() async {
-    if (_controller == null || _videoPath == null) return;
+Future<void> exportVideo() async {
+  print("Exporting video with overlays...");
+  if (_controller == null || _videoPath == null || !_controller!.value.isInitialized) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("No video loaded")),
+    );
+    return;
+  }
+
+  try {
+    // Save to app's documents directory
+    final documentsDir = await getApplicationDocumentsDirectory();
+    final outPath = '${documentsDir.path}/annotated_${DateTime.now().millisecondsSinceEpoch}.mp4';
 
     final temp = await getTemporaryDirectory();
-    final originalFile = File(_videoPath!);
-    final originalDir = originalFile.parent.path;
-    final outPath = '$originalDir/dalou_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
     final overlaysDir = Directory('${temp.path}/overlays');
-    if (await overlaysDir.exists()) {
-      await overlaysDir.delete(recursive: true);
-    }
+    if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
     await overlaysDir.create();
 
-    Map<int, List<int>> frameOverlays = {};
+    // Create a map to store elements per frame
+    final frameElements = <int, List<dynamic>>{};
 
-    // Process players
-    for (var player in players) {
+    // Process players with interpolation
+    for (final player in players) {
       final startFrame = (player.startTime / frameDuration).floor();
       final endFrame = (player.endTime / frameDuration).ceil();
 
       for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame >= 0 && frame < frameTimes.length) {
-          final overlay = await _createPlayerOverlay(player, _controller!.value.size);
-          frameOverlays[frame] = overlay;
-        }
+        if (frame < 0 || frame >= frameTimes.length) continue;
+        final frameTime = frameTimes[frame];
+        final progress = ((frameTime - player.startTime) /
+                (player.endTime - player.startTime))
+            .clamp(0, 1);
+        final position = player.isMoving && player.moveTarget != null
+            ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
+            : player.position;
+
+        frameElements.putIfAbsent(frame, () => []).add({
+          'type': 'player',
+          'player': player.copyWith(position: position),
+        });
       }
     }
 
-    for (var drawing in drawings) {
+    // Process drawings
+    for (final drawing in drawings) {
       final startFrame = (drawing.startTime / frameDuration).floor();
       final endFrame = (drawing.endTime / frameDuration).ceil();
 
       for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame >= 0 && frame < frameTimes.length) {
-          final overlay = await _createDrawingOverlay(drawing, _controller!.value.size);
-          if (frameOverlays.containsKey(frame)) {
-            frameOverlays[frame] = overlay;
-          } else {
-            frameOverlays[frame] = overlay;
-          }
-        }
+        if (frame < 0 || frame >= frameTimes.length) continue;
+        frameElements.putIfAbsent(frame, () => []).add({
+          'type': 'drawing',
+          'drawing': drawing,
+        });
       }
     }
 
-    for (var entry in frameOverlays.entries) {
-      final path = '${overlaysDir.path}/overlay_${entry.key}.png';
-      await File(path).writeAsBytes(entry.value);
-    }
+    // Process arrows
+    for (final arrow in arrows) {
+      final startFrame = (arrow.startTime / frameDuration).floor();
+      final endFrame = (arrow.endTime / frameDuration).ceil();
 
-    String filterComplex = '';
-    List<String> overlayInputs = [];
-    int overlayCount = 0;
-
-    var sortedFrames = frameOverlays.keys.toList()..sort();
-
-    for (int frame in sortedFrames) {
-      final time = frameTimes[frame];
-final path = '${overlaysDir.path}/overlay_${frame + 1}.png';  // Start from 1
-      overlayInputs.add('-i $path');
-
-      if (overlayCount == 0) {
-        filterComplex += '[0:v][1:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp0]';
-      } else {
-        filterComplex += '; [tmp${overlayCount - 1}][${overlayCount + 1}:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp$overlayCount]';
+      for (int frame = startFrame; frame <= endFrame; frame++) {
+        if (frame < 0 || frame >= frameTimes.length) continue;
+        frameElements.putIfAbsent(frame, () => []).add({
+          'type': 'arrow',
+          'arrow': arrow,
+        });
       }
-      overlayCount++;
     }
 
-    final inputs = ['-i', '$_videoPath', ...overlayInputs].join(' ');
-    final mapOutput = overlayCount > 0 
-      ? '-map [tmp${overlayCount - 1}] -map 0:a?'
-      : '-map 0:v -map 0:a?';
+    // Generate combined overlays per frame
+    for (final entry in frameElements.entries) {
+      final frame = entry.key;
+      final elements = entry.value;
+      final overlayBytes = await _createCombinedOverlay(
+        elements,
+        _controller!.value.size,
+      );
+      final path = '${overlaysDir.path}/overlay_$frame.png';
+      await File(path).writeAsBytes(overlayBytes);
+    }
 
-    final cmd = overlayCount > 0
-      ? '$inputs -filter_complex "$filterComplex" $mapOutput -c:a copy "$outPath"'
-      : '$inputs -c copy "$outPath"';
+    // Build FFmpeg command
+    final hasOverlays = frameElements.isNotEmpty;
+    final inputs = ['-i', _videoPath!];
+    final filters = <String>[];
+    final overlayInputs = <String>[];
 
-    print("Executing command: $cmd");
+    if (hasOverlays) {
+      overlayInputs.add('-i');
+      overlayInputs.add('${overlaysDir.path}/overlay_%d.png');
+      filters.add(
+        '[0:v][1:v]overlay=enable=\'gte(n,0)\':eof_action=pass:shortest=1,format=yuv420p[outv]',
+      );
+    }
+
+    final cmd = [
+      ...inputs,
+      ...overlayInputs,
+      if (hasOverlays) '-filter_complex',
+      if (hasOverlays) filters.join(';'),
+      if (hasOverlays) '-map',
+      if (hasOverlays) '[outv]',
+      if (!hasOverlays) '-c:v',
+      if (!hasOverlays) 'copy',
+      '-map',
+      '0:a?',
+      '-c:a',
+      'copy',
+      '-y',
+      outPath,
+    ].join(' ');
+
+    print("Executing command: ffmpeg $cmd");
 
     final session = await FFmpegKit.execute(cmd);
     final rc = await session.getReturnCode();
+    final logs = await session.getAllLogsAsString();
+    print("FFmpeg Logs: $logs");
 
     if (rc != null && rc.isValueSuccess()) {
-          print("Video saved to: $outPath");
+      final savedFile = File(outPath);
+      if (await savedFile.exists()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Video saved successfully to $outPath"),
+            action: SnackBarAction(
+              label: 'Share',
+              onPressed: () async {
+                await Share.shareXFiles([XFile(outPath)],
+                    text: 'Check out my annotated football video!');
+              },
+            ),
+          ),
+        );
 
-      await SaverGallery.saveFile(
-        filePath: outPath, 
-        fileName: 'dali.mp4', 
-        skipIfExists: true
-      );
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Video saved successfully!"))
-      );
+        // Reinitialize the video player
+        await _controller?.dispose();
+        _controller = VideoPlayerController.file(savedFile)
+          ..addListener(_updateFrameTimes)
+          ..addListener(() => setState(() {}));
+        await _controller!.initialize();
+        _videoPath = outPath;
+        _updateFrameTimes();
+        setState(() {});
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Failed to verify saved video")),
+        );
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
+        SnackBar(
+          content: Text(
+            // "Export failed. Error code: ${rc?.getValue()}\n${logs.substring(0, logs.length > 200 ? 200 : logs.length)}",
+        '',
+          ),
+        ),
       );
     }
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Error during export: $e")),
+    );
   }
+}
+ 
+  
   Future<List<int>> _createPlayerOverlay(PlayerFigure player, Size videoSize) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -459,157 +530,7 @@ final path = '${overlaysDir.path}/overlay_${frame + 1}.png';  // Start from 1
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     return byteData!.buffer.asUint8List();
   }
-  Future<void> exportVideo2() async {
-  if (_controller == null || _videoPath == null) return;
-
-  final temp = await getTemporaryDirectory();
-  final originalFile = File(_videoPath!);
-  final originalDir = originalFile.parent.path;
-  final outPath = '$originalDir/daloueeee_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
-  final overlaysDir = Directory('${temp.path}/overlays');
-  if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
-  await overlaysDir.create();
-
-  // 1. Create a map to store ALL elements per frame
-  final frameElements = <int, List<dynamic>>{};
-
-  // 2. Process players with interpolation
-  for (final player in players) {
-    final startFrame = (player.startTime / frameDuration).floor();
-    final endFrame = (player.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      
-      // Calculate interpolated position
-      final frameTime = frameTimes[frame];
-      final progress = ((frameTime - player.startTime) / 
-          (player.endTime - player.startTime)).clamp(0, 1);
-      
-      final position = player.isMoving && player.moveTarget != null
-          ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
-          : player.position;
-
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'player',
-        'player': player.copyWith(position: position),
-      });
-    }
-  }
-
-  // 3. Process drawings
-  for (final drawing in drawings) {
-    final startFrame = (drawing.startTime / frameDuration).floor();
-    final endFrame = (drawing.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'drawing',
-        'drawing': drawing,
-      });
-    }
-  }
-
-  // 4. Process arrows
-  for (final arrow in arrows) {
-    final startFrame = (arrow.startTime / frameDuration).floor();
-    final endFrame = (arrow.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'arrow',
-        'arrow': arrow,
-      });
-    }
-  }
-
-  // 5. Generate combined overlays per frame
-  for (final entry in frameElements.entries) {
-    final frame = entry.key;
-    final elements = entry.value;
-    final overlayBytes = await _createCombinedOverlay(
-      elements,
-      _controller!.value.size,
-    );
-    final path = '${overlaysDir.path}/overlay_$frame.png';
-    await File(path).writeAsBytes(overlayBytes);
-  }
-
-  // 6. Build efficient FFmpeg command - FIXED FILTERGRAPH
-  final hasOverlays = frameElements.isNotEmpty;
-  List<String> cmdParts = [
-    '-i',
-    _videoPath!,
-  ];
-
-  String filterComplex = '';
   
-  if (hasOverlays) {
-    // Add all overlay inputs
-    for (int i = 0; i < frameElements.length; i++) {
-      final frame = frameElements.keys.elementAt(i);
-      cmdParts.add('-i');
-      cmdParts.add('${overlaysDir.path}/overlay_$frame.png');
-    }
-
-    // Build filtergraph
-    filterComplex = '[0:v]';
-    for (int i = 0; i < frameElements.length; i++) {
-      final frame = frameElements.keys.elementAt(i);
-      final time = frameTimes[frame];
-      final duration = frameDuration;
-      
-      filterComplex +=
-          '[$i+1:v] overlay=enable=\'between(t,$time,${time + duration})\' [v${i}]; [v${i}]';
-    }
-    
-    // Remove last [vX] and complete chain
-    filterComplex = filterComplex.substring(0, filterComplex.length - 6);
-  }
-
-  // 7. Construct final command
-  List<String> fullCommand = [
-    ...cmdParts,
-    if (hasOverlays) ...['-filter_complex', filterComplex],
-    if (hasOverlays) '-map', 
-    if (hasOverlays) '[v0]',  // Use the final video stream
-    if (!hasOverlays) ...['-c:v', 'copy'], // No overlays, just copy
-    '-map', '0:a?',          // Audio
-    '-c:a', 'copy',
-    '-y',
-    outPath
-  ];
-
-  // Print executable command
-  final cmd = fullCommand.map((arg) => arg.contains(' ') ? '"$arg"' : arg).join(' ');
-  print("Executing command: ffmpeg $cmd");
-
-  final session = await FFmpegKit.execute(cmd);
-  final rc = await session.getReturnCode();
-
-  // Get detailed logs
-  final logs = await session.getAllLogsAsString();
-  print("FFmpeg Logs: $logs");
-
-  if (rc != null && rc.isValueSuccess()) {
-    await SaverGallery.saveFile(
-      filePath: outPath, 
-      fileName: 'edit.mp4', 
-      skipIfExists: true
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Video saved successfully!"))
-    );
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Export failed. Error: ${rc?.getValue()}\n${logs?.substring(0, 200)}"))
-    );
-  }
-}
-
 // FIXED: Ensure we fill the background with transparency
 Future<List<int>> _createCombinedOverlay(
   List<dynamic> elements, 
@@ -628,7 +549,7 @@ Future<List<int>> _createCombinedOverlay(
         _drawDrawing3(canvas, element['drawing'] as DrawingElement , videoSize);
         break;
       case 'player':
-        _drawPlayer3(canvas, element['player'] as PlayerFigure, videoSize);
+        _drawPlayer(canvas, element['player'] as PlayerFigure, videoSize);
         break;
       case 'arrow':
         _drawArrow3(canvas, element['arrow'] as ArrowFigure, videoSize);
@@ -759,236 +680,6 @@ void _drawArrow(Canvas canvas, ArrowFigure arrow, ui.Size videoSize) {
   canvas.restore();
 }
 
-Future<void> exportVideo3() async {
-  print("Exporting video with overlays...");
-  if (_controller == null || _videoPath == null) return;
-
-  final temp = await getTemporaryDirectory();
-  final originalFile = File(_videoPath!);
-  final originalDir = originalFile.parent.path;
-  final outPath = '$originalDir/daloueeee_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
-  final overlaysDir = Directory('${temp.path}/overlays');
-  if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
-  await overlaysDir.create();
-
-  // 1. Create a map to store ALL elements per frame
-  final frameElements = <int, List<dynamic>>{};
-
-  // 2. Process players with interpolation
-  for (final player in players) {
-    final startFrame = (player.startTime / frameDuration).floor();
-    final endFrame = (player.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      
-      // Calculate interpolated position
-      final frameTime = frameTimes[frame];
-      final progress = ((frameTime - player.startTime) / 
-          (player.endTime - player.startTime)).clamp(0, 1);
-      
-      final position = player.isMoving && player.moveTarget != null
-          ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
-          : player.position;
-
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'player',
-        'player': player.copyWith(position: position),
-      });
-    }
-  }
-
-  // 3. Process drawings
-  for (final drawing in drawings) {
-    final startFrame = (drawing.startTime / frameDuration).floor();
-    final endFrame = (drawing.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'drawing',
-        'drawing': drawing,
-      });
-    }
-  }
-
-  // 4. Process arrows
-  for (final arrow in arrows) {
-    final startFrame = (arrow.startTime / frameDuration).floor();
-    final endFrame = (arrow.endTime / frameDuration).ceil();
-
-    for (int frame = startFrame; frame <= endFrame; frame++) {
-      if (frame < 0 || frame >= frameTimes.length) continue;
-      frameElements.putIfAbsent(frame, () => []).add({
-        'type': 'arrow',
-        'arrow': arrow,
-      });
-    }
-  }
-
-  // 5. Generate combined overlays per frame
-  for (final entry in frameElements.entries) {
-    final frame = entry.key;
-    final elements = entry.value;
-    final overlayBytes = await _createCombinedOverlay3(
-      elements,
-      _controller!.value.size,
-    );
-    final path = '${overlaysDir.path}/overlay_$frame.png';
-    await File(path).writeAsBytes(overlayBytes);
-  }
-
-  // 6. Build efficient FFmpeg command
-  final hasOverlays = frameElements.isNotEmpty;
-  final inputs = ['-i', _videoPath!];
-  final overlayInputs = [];
-  final filters = [];
-
-  if (hasOverlays) {
-    for (int i = 0; i < frameElements.length; i++) {
-      final frame = frameElements.keys.elementAt(i);
-      final time = frameTimes[frame];
-      final path = '${overlaysDir.path}/overlay_$frame.png';
-      overlayInputs.add('-i');
-      overlayInputs.add(path);
-      
-      // Add overlay for this frame with exact timing
-      filters.add(
-        "[0:v][${i + 1}:v] overlay=enable='between(t,$time,${time + frameDuration})'"
-      );
-      
-      if (i < frameElements.length - 1) {
-        filters.add("[tmp$i]; [tmp$i]");
-      }
-    }
-  }
-
-  // 7. Construct final command
-  final filterComplex = filters.join(' ');
-  final allInputs = [...inputs, ...overlayInputs];
-  final mapOutput = hasOverlays 
-      ? '-map [${"tmp${frameElements.length - 1}"}] -map 0:a?'
-      : '-map 0:v -map 0:a?';
-
-  // Build FFmpeg command
-final cmd = [
-    '-framerate', '${1/frameDuration}',  // Add this
-  '-i', _videoPath!,
-  if (hasOverlays) ...['-i', '${overlaysDir.path}/overlay_%d.png'],
-  if (hasOverlays) '-filter_complex',
-  if (hasOverlays) 
-    '[0:v][1:v] overlay=eof_action=pass:shortest=1,format=yuv420p[outv]',
-  if (hasOverlays) '-map', '[outv]',
-  if (!hasOverlays) '-map', '0:v',
-  '-map', '0:a?',
-  '-c:a', 'copy',
-  '-y', outPath
-].join(' ');
-
-  print("Executing command: $cmd");
-
-  final session = await FFmpegKit.execute(cmd);
-  final rc = await session.getReturnCode();
-
-  if (rc != null && rc.isValueSuccess()) {
-    await SaverGallery.saveFile(
-      filePath: outPath, 
-      fileName: 'edit.mp4', 
-      skipIfExists: true
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Video saved successfully!"))
-    );
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
-    );
-  }
-}
-
-// 8. Combined overlay generator
-Future<List<int>> _createCombinedOverlay3(
-  List<dynamic> elements, 
-  Size videoSize
-) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, videoSize.width, videoSize.height));
-  
-  // Draw in correct order: drawings -> players -> arrows
-  for (final element in elements) {
-    switch (element['type']) {
-      case 'drawing':
-        _drawDrawing3(canvas, element['drawing'] as DrawingElement, videoSize);
-        break;
-      case 'player':
-        _drawPlayer3(canvas, element['player'] as PlayerFigure, videoSize);
-        break;
-      case 'arrow':
-        _drawArrow3(canvas, element['arrow'] as ArrowFigure, videoSize);
-        break;
-    }
-  }
-
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(
-    videoSize.width.toInt(),
-    videoSize.height.toInt(),
-  );
-  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-  return byteData!.buffer.asUint8List();
-}
-
-// 9. Fixed drawing methods
-void _drawPlayer3(Canvas canvas, PlayerFigure player, Size videoSize) {
-  final center = player.position;
-  final size = player.size;
-
-  // Draw player body
-  final paint = Paint()..color = player.jerseyColor;
-  canvas.drawCircle(center, size / 2, paint);
-  
-  // Draw player number
-  final textPainter = TextPainter(
-    text: TextSpan(
-      text: player.playerNumber.toString(),
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: size * 0.4,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  );
-  textPainter.layout();
-  textPainter.paint(
-    canvas, 
-    Offset(
-      center.dx - textPainter.width / 2,
-      center.dy - textPainter.height / 2,
-    ),
-  );
-
-  // Draw movement direction if needed
-  if (player.isMoving && player.moveTarget != null) {
-    final angle = atan2(
-      player.moveTarget!.dy - center.dy,
-      player.moveTarget!.dx - center.dx,
-    );
-    
-    canvas.drawLine(
-      center,
-      Offset(
-        center.dx + cos(angle) * size * 0.6,
-        center.dy + sin(angle) * size * 0.6,
-      ),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-}
 
 void _drawDrawing3(Canvas canvas, DrawingElement drawing, Size videoSize) {
   if (drawing.points.isEmpty) return;
@@ -1153,7 +844,7 @@ Future<List<int>> _createArrowOverlay(
         actions: [
           IconButton(icon: Icon(Icons.upload_file), onPressed: pickVideo),
           IconButton(icon: Icon(Icons.clear), onPressed: clearAll),
-          IconButton(icon: Icon(Icons.save), onPressed: exportVideo3),
+          IconButton(icon: Icon(Icons.save), onPressed: exportVideo),
           IconButton(
             icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
             onPressed: toggleFrameByFrame,

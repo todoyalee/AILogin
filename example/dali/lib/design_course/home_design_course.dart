@@ -1,3 +1,4 @@
+import 'package:dali/stat/scarppinnnng2/screens/categoryScreem%20copy.dart';
 import 'package:flutter/material.dart';
 import 'package:dali/design_course/football_match_app_theme.dart.dart';
 import 'package:dali/design_course/course_info_screen.dart';
@@ -715,8 +716,10 @@ onPressed: () {
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: () {
-          // Add navigation here
-        },
+Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => CategoriesScreen()),
+            );        },
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(

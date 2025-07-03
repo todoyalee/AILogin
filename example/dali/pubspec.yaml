@@ -47,6 +47,11 @@
 
     video_compress: ^3.1.4
     share_plus: ^11.0.0
+    image_gallery_saver_plus: ^4.0.1
+    fl_chart: ^1.0.0
+    pie_chart: ^5.4.0
+    cached_network: ^2.1.0
+    cached_network_image: ^3.4.1
 
   dev_dependencies:
     flutter_test:

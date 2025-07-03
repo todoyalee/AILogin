@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dali/one.dart';
 import 'package:dali/oone.dart';
+import 'package:dali/stat/scarppinnnng2/screens/categoryScreem copy.dart';
 
 import 'package:dali/design_course/football_match_app_theme.dart.dart';
 
@@ -221,8 +222,8 @@ class _FootballMatchDetailScreenState extends State<FootballMatchDetailScreen>
                           onPressed: () { 
                              Navigator.push(
                               context,
-                              // MaterialPageRoute(builder: (context) => VE2()),
-                              MaterialPageRoute(builder: (context) => MVE()),
+                              MaterialPageRoute(builder: (context) => CategoriesScreen()),
+                              // MaterialPageRoute(builder: (context) => MVE()),
                             );
                            },
                           child: Row(
