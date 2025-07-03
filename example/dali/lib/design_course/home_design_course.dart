@@ -151,8 +151,8 @@ late Animation<double> _spinAnimation;
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        Color(0xFF0055A4).withOpacity(0.6),
-                        Color(0xFFDA291C).withOpacity(0.6),
+                        // Color(0xFF0055A4).withOpacity(0.6),
+                        // Color(0xFFDA291C).withOpacity(0.6),
                       ],
                       stops: [0.3, 0.7],
                     ),
@@ -565,7 +565,8 @@ onPressed: () {
                           : FootballMatchAppTheme.nearlyBlue.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
+                child: 
+                Text(
                   isLive ? 'LIVE' : isCompleted ? 'COMPLETED' : 'UPCOMING',
                   style: TextStyle(
                     color: isLive 

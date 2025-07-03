@@ -306,9 +306,821 @@ class _MVEState extends State<MVE> {
     setState(() {});
   }
 
+ 
   Future<void> exportVideo() async {
-    // Same as before, no changes needed for export
+    if (_controller == null || _videoPath == null) return;
+
+    final temp = await getTemporaryDirectory();
+    final originalFile = File(_videoPath!);
+    final originalDir = originalFile.parent.path;
+    final outPath = '$originalDir/dalou_${DateTime.now().millisecondsSinceEpoch}.mp4';
+
+    final overlaysDir = Directory('${temp.path}/overlays');
+    if (await overlaysDir.exists()) {
+      await overlaysDir.delete(recursive: true);
+    }
+    await overlaysDir.create();
+
+    Map<int, List<int>> frameOverlays = {};
+
+    // Process players
+    for (var player in players) {
+      final startFrame = (player.startTime / frameDuration).floor();
+      final endFrame = (player.endTime / frameDuration).ceil();
+
+      for (int frame = startFrame; frame <= endFrame; frame++) {
+        if (frame >= 0 && frame < frameTimes.length) {
+          final overlay = await _createPlayerOverlay(player, _controller!.value.size);
+          frameOverlays[frame] = overlay;
+        }
+      }
+    }
+
+    for (var drawing in drawings) {
+      final startFrame = (drawing.startTime / frameDuration).floor();
+      final endFrame = (drawing.endTime / frameDuration).ceil();
+
+      for (int frame = startFrame; frame <= endFrame; frame++) {
+        if (frame >= 0 && frame < frameTimes.length) {
+          final overlay = await _createDrawingOverlay(drawing, _controller!.value.size);
+          if (frameOverlays.containsKey(frame)) {
+            frameOverlays[frame] = overlay;
+          } else {
+            frameOverlays[frame] = overlay;
+          }
+        }
+      }
+    }
+
+    for (var entry in frameOverlays.entries) {
+      final path = '${overlaysDir.path}/overlay_${entry.key}.png';
+      await File(path).writeAsBytes(entry.value);
+    }
+
+    String filterComplex = '';
+    List<String> overlayInputs = [];
+    int overlayCount = 0;
+
+    var sortedFrames = frameOverlays.keys.toList()..sort();
+
+    for (int frame in sortedFrames) {
+      final time = frameTimes[frame];
+final path = '${overlaysDir.path}/overlay_${frame + 1}.png';  // Start from 1
+      overlayInputs.add('-i $path');
+
+      if (overlayCount == 0) {
+        filterComplex += '[0:v][1:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp0]';
+      } else {
+        filterComplex += '; [tmp${overlayCount - 1}][${overlayCount + 1}:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp$overlayCount]';
+      }
+      overlayCount++;
+    }
+
+    final inputs = ['-i', '$_videoPath', ...overlayInputs].join(' ');
+    final mapOutput = overlayCount > 0 
+      ? '-map [tmp${overlayCount - 1}] -map 0:a?'
+      : '-map 0:v -map 0:a?';
+
+    final cmd = overlayCount > 0
+      ? '$inputs -filter_complex "$filterComplex" $mapOutput -c:a copy "$outPath"'
+      : '$inputs -c copy "$outPath"';
+
+    print("Executing command: $cmd");
+
+    final session = await FFmpegKit.execute(cmd);
+    final rc = await session.getReturnCode();
+
+    if (rc != null && rc.isValueSuccess()) {
+          print("Video saved to: $outPath");
+
+      await SaverGallery.saveFile(
+        filePath: outPath, 
+        fileName: 'dali.mp4', 
+        skipIfExists: true
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Video saved successfully!"))
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
+      );
+    }
   }
+  Future<List<int>> _createPlayerOverlay(PlayerFigure player, Size videoSize) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final size = player.size;
+    final center = player.position;
+
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: player.playerNumber.toString(),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas, 
+      
+      Offset(
+        center.dx - textPainter.width / 2,
+        center.dy - textPainter.height / 2,
+      ),
+    );
+
+    if (player.isMoving && player.moveTarget != null) {
+      final angle = atan2(
+        player.moveTarget!.dy - center.dy,
+        player.moveTarget!.dx - center.dx,
+      );
+      
+      canvas.drawLine(
+  center,
+  Offset(
+    center.dx + cos(angle) * size * 0.6,
+    center.dy + sin(angle) * size * 0.6,
+  ),
+  Paint()..color = Colors.white,
+);
+
+    }
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      videoSize.width.toInt(),
+      videoSize.height.toInt(),
+    );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
+  Future<void> exportVideo2() async {
+  if (_controller == null || _videoPath == null) return;
+
+  final temp = await getTemporaryDirectory();
+  final originalFile = File(_videoPath!);
+  final originalDir = originalFile.parent.path;
+  final outPath = '$originalDir/daloueeee_${DateTime.now().millisecondsSinceEpoch}.mp4';
+
+  final overlaysDir = Directory('${temp.path}/overlays');
+  if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
+  await overlaysDir.create();
+
+  // 1. Create a map to store ALL elements per frame
+  final frameElements = <int, List<dynamic>>{};
+
+  // 2. Process players with interpolation
+  for (final player in players) {
+    final startFrame = (player.startTime / frameDuration).floor();
+    final endFrame = (player.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      
+      // Calculate interpolated position
+      final frameTime = frameTimes[frame];
+      final progress = ((frameTime - player.startTime) / 
+          (player.endTime - player.startTime)).clamp(0, 1);
+      
+      final position = player.isMoving && player.moveTarget != null
+          ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
+          : player.position;
+
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'player',
+        'player': player.copyWith(position: position),
+      });
+    }
+  }
+
+  // 3. Process drawings
+  for (final drawing in drawings) {
+    final startFrame = (drawing.startTime / frameDuration).floor();
+    final endFrame = (drawing.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'drawing',
+        'drawing': drawing,
+      });
+    }
+  }
+
+  // 4. Process arrows
+  for (final arrow in arrows) {
+    final startFrame = (arrow.startTime / frameDuration).floor();
+    final endFrame = (arrow.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'arrow',
+        'arrow': arrow,
+      });
+    }
+  }
+
+  // 5. Generate combined overlays per frame
+  for (final entry in frameElements.entries) {
+    final frame = entry.key;
+    final elements = entry.value;
+    final overlayBytes = await _createCombinedOverlay(
+      elements,
+      _controller!.value.size,
+    );
+    final path = '${overlaysDir.path}/overlay_$frame.png';
+    await File(path).writeAsBytes(overlayBytes);
+  }
+
+  // 6. Build efficient FFmpeg command - FIXED FILTERGRAPH
+  final hasOverlays = frameElements.isNotEmpty;
+  List<String> cmdParts = [
+    '-i',
+    _videoPath!,
+  ];
+
+  String filterComplex = '';
+  
+  if (hasOverlays) {
+    // Add all overlay inputs
+    for (int i = 0; i < frameElements.length; i++) {
+      final frame = frameElements.keys.elementAt(i);
+      cmdParts.add('-i');
+      cmdParts.add('${overlaysDir.path}/overlay_$frame.png');
+    }
+
+    // Build filtergraph
+    filterComplex = '[0:v]';
+    for (int i = 0; i < frameElements.length; i++) {
+      final frame = frameElements.keys.elementAt(i);
+      final time = frameTimes[frame];
+      final duration = frameDuration;
+      
+      filterComplex +=
+          '[$i+1:v] overlay=enable=\'between(t,$time,${time + duration})\' [v${i}]; [v${i}]';
+    }
+    
+    // Remove last [vX] and complete chain
+    filterComplex = filterComplex.substring(0, filterComplex.length - 6);
+  }
+
+  // 7. Construct final command
+  List<String> fullCommand = [
+    ...cmdParts,
+    if (hasOverlays) ...['-filter_complex', filterComplex],
+    if (hasOverlays) '-map', 
+    if (hasOverlays) '[v0]',  // Use the final video stream
+    if (!hasOverlays) ...['-c:v', 'copy'], // No overlays, just copy
+    '-map', '0:a?',          // Audio
+    '-c:a', 'copy',
+    '-y',
+    outPath
+  ];
+
+  // Print executable command
+  final cmd = fullCommand.map((arg) => arg.contains(' ') ? '"$arg"' : arg).join(' ');
+  print("Executing command: ffmpeg $cmd");
+
+  final session = await FFmpegKit.execute(cmd);
+  final rc = await session.getReturnCode();
+
+  // Get detailed logs
+  final logs = await session.getAllLogsAsString();
+  print("FFmpeg Logs: $logs");
+
+  if (rc != null && rc.isValueSuccess()) {
+    await SaverGallery.saveFile(
+      filePath: outPath, 
+      fileName: 'edit.mp4', 
+      skipIfExists: true
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Video saved successfully!"))
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Export failed. Error: ${rc?.getValue()}\n${logs?.substring(0, 200)}"))
+    );
+  }
+}
+
+// FIXED: Ensure we fill the background with transparency
+Future<List<int>> _createCombinedOverlay(
+  List<dynamic> elements, 
+  Size videoSize
+) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, videoSize.width, videoSize.height));
+  
+  // Fill with transparent background
+  canvas.drawColor(Colors.transparent, BlendMode.clear);
+  
+  // Draw in correct order
+  for (final element in elements) {
+    switch (element['type']) {
+      case 'drawing':
+        _drawDrawing3(canvas, element['drawing'] as DrawingElement , videoSize);
+        break;
+      case 'player':
+        _drawPlayer3(canvas, element['player'] as PlayerFigure, videoSize);
+        break;
+      case 'arrow':
+        _drawArrow3(canvas, element['arrow'] as ArrowFigure, videoSize);
+        break;
+    }
+  }
+
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(
+    videoSize.width.toInt(),
+    videoSize.height.toInt(),
+  );
+  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose(); // Prevent memory leaks
+  return byteData!.buffer.asUint8List();
+}
+
+// FIXED: Ensure drawings are visible
+void _drawDrawing(Canvas canvas, DrawingElement drawing, ui.Size videoSize) {
+  if (drawing.points.isEmpty) return;
+  
+  final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
+  for (final point in drawing.points.skip(1)) {
+    path.lineTo(point.dx, point.dy);
+  }
+
+  canvas.drawPath(
+    path,
+    Paint()
+      ..color = drawing.color
+      ..strokeWidth = drawing.strokeWidth
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..blendMode = BlendMode.srcOver, // Ensure visible
+  );
+}
+
+// FIXED: Make player visible with opaque color
+void _drawPlayer(Canvas canvas, PlayerFigure player, ui.Size videoSize) {
+  final center = player.position;
+  final size = player.size;
+
+  // Use solid color instead of transparency
+  final paint = Paint()
+    ..color = player.jerseyColor.withOpacity(1) // FULL OPAQUE
+    ..style = PaintingStyle.fill;
+
+  canvas.drawCircle(center, size / 2, paint);
+  
+  // Draw player number
+  final textPainter = TextPainter(
+    text: TextSpan(
+      text: player.playerNumber.toString(),
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size * 0.4,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  );
+  textPainter.layout();
+  textPainter.paint(
+    canvas, 
+    Offset(
+      center.dx - textPainter.width / 2,
+      center.dy - textPainter.height / 2,
+    ),
+  );
+
+  // Draw movement line if needed
+  if (player.isMoving && player.moveTarget != null) {
+    final angle = atan2(
+      player.moveTarget!.dy - center.dy,
+      player.moveTarget!.dx - center.dx,
+    );
+    
+    canvas.drawLine(
+      center,
+      Offset(
+        center.dx + cos(angle) * size * 0.6,
+        center.dy + sin(angle) * size * 0.6,
+      ),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+}
+
+// FIXED: Make arrows visible
+void _drawArrow(Canvas canvas, ArrowFigure arrow, ui.Size videoSize) {
+  final center = arrow.position;
+  final size = arrow.size;
+  final paint = Paint()
+    ..color = Colors.yellow.withOpacity(1) // FULL OPAQUE
+    ..strokeWidth = 3
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(arrow.rotation);
+
+  // Draw arrow shaft
+  canvas.drawLine(
+    Offset(-size / 2, 0),
+    Offset(size / 2 * 0.7, 0),
+    paint,
+  );
+
+  // Draw arrowhead
+  final arrowHeadSize = size * 0.3;
+  final path = Path()
+    ..moveTo(size / 2 * 0.7, 0)
+    ..lineTo(size / 2 * 0.7 - arrowHeadSize, -arrowHeadSize)
+    ..moveTo(size / 2 * 0.7, 0)
+    ..lineTo(size / 2 * 0.7 - arrowHeadSize, arrowHeadSize);
+
+  canvas.drawPath(path, paint);
+
+  // Draw pivot circle
+  canvas.drawCircle(Offset.zero, size * 0.05, 
+    Paint()..color = Colors.yellow.withOpacity(1) // FULL OPAQUE
+  );
+  
+  canvas.restore();
+}
+
+Future<void> exportVideo3() async {
+  print("Exporting video with overlays...");
+  if (_controller == null || _videoPath == null) return;
+
+  final temp = await getTemporaryDirectory();
+  final originalFile = File(_videoPath!);
+  final originalDir = originalFile.parent.path;
+  final outPath = '$originalDir/daloueeee_${DateTime.now().millisecondsSinceEpoch}.mp4';
+
+  final overlaysDir = Directory('${temp.path}/overlays');
+  if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
+  await overlaysDir.create();
+
+  // 1. Create a map to store ALL elements per frame
+  final frameElements = <int, List<dynamic>>{};
+
+  // 2. Process players with interpolation
+  for (final player in players) {
+    final startFrame = (player.startTime / frameDuration).floor();
+    final endFrame = (player.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      
+      // Calculate interpolated position
+      final frameTime = frameTimes[frame];
+      final progress = ((frameTime - player.startTime) / 
+          (player.endTime - player.startTime)).clamp(0, 1);
+      
+      final position = player.isMoving && player.moveTarget != null
+          ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
+          : player.position;
+
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'player',
+        'player': player.copyWith(position: position),
+      });
+    }
+  }
+
+  // 3. Process drawings
+  for (final drawing in drawings) {
+    final startFrame = (drawing.startTime / frameDuration).floor();
+    final endFrame = (drawing.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'drawing',
+        'drawing': drawing,
+      });
+    }
+  }
+
+  // 4. Process arrows
+  for (final arrow in arrows) {
+    final startFrame = (arrow.startTime / frameDuration).floor();
+    final endFrame = (arrow.endTime / frameDuration).ceil();
+
+    for (int frame = startFrame; frame <= endFrame; frame++) {
+      if (frame < 0 || frame >= frameTimes.length) continue;
+      frameElements.putIfAbsent(frame, () => []).add({
+        'type': 'arrow',
+        'arrow': arrow,
+      });
+    }
+  }
+
+  // 5. Generate combined overlays per frame
+  for (final entry in frameElements.entries) {
+    final frame = entry.key;
+    final elements = entry.value;
+    final overlayBytes = await _createCombinedOverlay3(
+      elements,
+      _controller!.value.size,
+    );
+    final path = '${overlaysDir.path}/overlay_$frame.png';
+    await File(path).writeAsBytes(overlayBytes);
+  }
+
+  // 6. Build efficient FFmpeg command
+  final hasOverlays = frameElements.isNotEmpty;
+  final inputs = ['-i', _videoPath!];
+  final overlayInputs = [];
+  final filters = [];
+
+  if (hasOverlays) {
+    for (int i = 0; i < frameElements.length; i++) {
+      final frame = frameElements.keys.elementAt(i);
+      final time = frameTimes[frame];
+      final path = '${overlaysDir.path}/overlay_$frame.png';
+      overlayInputs.add('-i');
+      overlayInputs.add(path);
+      
+      // Add overlay for this frame with exact timing
+      filters.add(
+        "[0:v][${i + 1}:v] overlay=enable='between(t,$time,${time + frameDuration})'"
+      );
+      
+      if (i < frameElements.length - 1) {
+        filters.add("[tmp$i]; [tmp$i]");
+      }
+    }
+  }
+
+  // 7. Construct final command
+  final filterComplex = filters.join(' ');
+  final allInputs = [...inputs, ...overlayInputs];
+  final mapOutput = hasOverlays 
+      ? '-map [${"tmp${frameElements.length - 1}"}] -map 0:a?'
+      : '-map 0:v -map 0:a?';
+
+  // Build FFmpeg command
+final cmd = [
+    '-framerate', '${1/frameDuration}',  // Add this
+  '-i', _videoPath!,
+  if (hasOverlays) ...['-i', '${overlaysDir.path}/overlay_%d.png'],
+  if (hasOverlays) '-filter_complex',
+  if (hasOverlays) 
+    '[0:v][1:v] overlay=eof_action=pass:shortest=1,format=yuv420p[outv]',
+  if (hasOverlays) '-map', '[outv]',
+  if (!hasOverlays) '-map', '0:v',
+  '-map', '0:a?',
+  '-c:a', 'copy',
+  '-y', outPath
+].join(' ');
+
+  print("Executing command: $cmd");
+
+  final session = await FFmpegKit.execute(cmd);
+  final rc = await session.getReturnCode();
+
+  if (rc != null && rc.isValueSuccess()) {
+    await SaverGallery.saveFile(
+      filePath: outPath, 
+      fileName: 'edit.mp4', 
+      skipIfExists: true
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Video saved successfully!"))
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
+    );
+  }
+}
+
+// 8. Combined overlay generator
+Future<List<int>> _createCombinedOverlay3(
+  List<dynamic> elements, 
+  Size videoSize
+) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, videoSize.width, videoSize.height));
+  
+  // Draw in correct order: drawings -> players -> arrows
+  for (final element in elements) {
+    switch (element['type']) {
+      case 'drawing':
+        _drawDrawing3(canvas, element['drawing'] as DrawingElement, videoSize);
+        break;
+      case 'player':
+        _drawPlayer3(canvas, element['player'] as PlayerFigure, videoSize);
+        break;
+      case 'arrow':
+        _drawArrow3(canvas, element['arrow'] as ArrowFigure, videoSize);
+        break;
+    }
+  }
+
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(
+    videoSize.width.toInt(),
+    videoSize.height.toInt(),
+  );
+  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  return byteData!.buffer.asUint8List();
+}
+
+// 9. Fixed drawing methods
+void _drawPlayer3(Canvas canvas, PlayerFigure player, Size videoSize) {
+  final center = player.position;
+  final size = player.size;
+
+  // Draw player body
+  final paint = Paint()..color = player.jerseyColor;
+  canvas.drawCircle(center, size / 2, paint);
+  
+  // Draw player number
+  final textPainter = TextPainter(
+    text: TextSpan(
+      text: player.playerNumber.toString(),
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size * 0.4,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  );
+  textPainter.layout();
+  textPainter.paint(
+    canvas, 
+    Offset(
+      center.dx - textPainter.width / 2,
+      center.dy - textPainter.height / 2,
+    ),
+  );
+
+  // Draw movement direction if needed
+  if (player.isMoving && player.moveTarget != null) {
+    final angle = atan2(
+      player.moveTarget!.dy - center.dy,
+      player.moveTarget!.dx - center.dx,
+    );
+    
+    canvas.drawLine(
+      center,
+      Offset(
+        center.dx + cos(angle) * size * 0.6,
+        center.dy + sin(angle) * size * 0.6,
+      ),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+}
+
+void _drawDrawing3(Canvas canvas, DrawingElement drawing, Size videoSize) {
+  if (drawing.points.isEmpty) return;
+  
+  final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
+  for (final point in drawing.points.skip(1)) {
+    path.lineTo(point.dx, point.dy);
+  }
+
+  canvas.drawPath(
+    path,
+    Paint()
+      ..color = drawing.color
+      ..strokeWidth = drawing.strokeWidth
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round,
+  );
+}
+
+void _drawArrow3(Canvas canvas, ArrowFigure arrow, Size videoSize) {
+  final center = arrow.position;
+  final size = arrow.size;
+  final paint = Paint()
+    ..color = Colors.yellow
+    ..strokeWidth = 3
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(arrow.rotation);
+
+  // Draw arrow shaft
+  canvas.drawLine(
+    Offset(-size / 2, 0),
+    Offset(size / 2 * 0.7, 0),
+    paint,
+  );
+
+  // Draw arrowhead
+  final arrowHeadSize = size * 0.3;
+  final path = Path()
+    ..moveTo(size / 2 * 0.7, 0)
+    ..lineTo(size / 2 * 0.7 - arrowHeadSize, -arrowHeadSize)
+    ..moveTo(size / 2 * 0.7, 0)
+    ..lineTo(size / 2 * 0.7 - arrowHeadSize, arrowHeadSize);
+
+  canvas.drawPath(path, paint);
+
+  // Draw pivot circle
+  canvas.drawCircle(Offset.zero, size * 0.05, Paint()..color = Colors.yellow);
+  
+  canvas.restore();
+}
+  
+
+  Future<List<int>> _createDrawingOverlay(DrawingElement drawing, Size videoSize) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
+    for (final point in drawing.points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = drawing.color
+        ..strokeWidth = drawing.strokeWidth
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      videoSize.width.toInt(),
+      videoSize.height.toInt(),
+    );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
+Future<List<int>> _createArrowOverlay(
+  Offset position,
+  double size,
+  Color color,
+  Size videoSize,
+) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+
+
+
+  
+
+  final paint = Paint()
+    ..color = color
+    ..strokeWidth = 3
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+
+
+
+  final center = position;
+
+  final path = Path();
+
+  path.moveTo(center.dx - size / 2, center.dy);
+  path.lineTo(center.dx + size / 2 * 0.7, center.dy);
+
+  final arrowHeadSize = size * 0.3;
+  path.moveTo(center.dx + size / 2 * 0.7, center.dy);
+  path.lineTo(center.dx + size / 2 * 0.7 - arrowHeadSize, center.dy - arrowHeadSize);
+
+  path.moveTo(center.dx + size / 2 * 0.7, center.dy);
+  path.lineTo(center.dx + size / 2 * 0.7 - arrowHeadSize, center.dy + arrowHeadSize);
+
+  canvas.drawPath(path, paint);
+
+  canvas.drawCircle(center, size * 0.05, Paint()..color = color);
+
+  final picture = recorder.endRecording();
+
+  final image = await picture.toImage(
+    videoSize.width.toInt(),
+    videoSize.height.toInt(),
+  );
+  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  return byteData!.buffer.asUint8List();
+}
+
 
   Widget _buildPlayerIcon(PlayerFigure player) {
     String assetPath;
@@ -341,7 +1153,7 @@ class _MVEState extends State<MVE> {
         actions: [
           IconButton(icon: Icon(Icons.upload_file), onPressed: pickVideo),
           IconButton(icon: Icon(Icons.clear), onPressed: clearAll),
-          IconButton(icon: Icon(Icons.save), onPressed: exportVideo),
+          IconButton(icon: Icon(Icons.save), onPressed: exportVideo3),
           IconButton(
             icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
             onPressed: toggleFrameByFrame,
@@ -972,4 +1784,5 @@ class PlayerControls extends StatelessWidget {
       ),
     );
   }
+  
 }

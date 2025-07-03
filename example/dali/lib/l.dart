@@ -2,8 +2,7 @@ import 'package:dali/f.dart';
 import 'package:dali/s.dart';
 import 'package:flutter/material.dart';
 import 'package:dali/design_course/home_design_course.dart';
-import 'package:dali/f.dart';
-import 'package:dali/s.dart';
+
 import 'package:animated_text_kit/animated_text_kit.dart';
 
 
@@ -122,15 +121,15 @@ late Animation<double> _spinAnimation;
         ),
       );
     } else {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text('Invalid credentials'),
-      //     backgroundColor: Colors.yellow,
-      //     behavior: SnackBarBehavior.floating,
-      //     shape: StadiumBorder(),
-      //     margin: EdgeInsets.symmetric(vertical: 400, horizontal: 400),
-      //   ),
-      // );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Invalid credentials'),
+          backgroundColor: Colors.yellow,
+          behavior: SnackBarBehavior.floating,
+          shape: StadiumBorder(),
+          margin: EdgeInsets.symmetric(vertical: 400, horizontal: 400),
+        ),
+      );
     }
   }
 
@@ -161,8 +160,8 @@ late Animation<double> _spinAnimation;
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        Color(0xFF0055A4).withOpacity(0.4),
-                        Color(0xFFDA291C).withOpacity(0.4),
+                        // Color(0xFF0055A4).withOpacity(0.4),
+                        // Color(0xFFDA291C).withOpacity(0.4),
                       ],
                     ),
                   ),

@@ -125,8 +125,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        Color(0xFF0055A4).withOpacity(0.4),
-                        Color(0xFFDA291C).withOpacity(0.4),
+                        // Color(0xFF0055A4).withOpacity(0.4),
+                        // Color(0xFFDA291C).withOpacity(0.4),
                       ],
                     ),
                   ),

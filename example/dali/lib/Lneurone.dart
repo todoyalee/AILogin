@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/services.dart';
+import 'package:dali/l.dart';
 
 class FootballARApp extends StatelessWidget {
   const FootballARApp({super.key});
@@ -375,10 +376,10 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
               child: Center(
                 child: ElevatedButton(
                   onPressed: () {
-                    // Navigator.pushReplacement(
-                    //   context,
-                    //   MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    // );
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00C853),
