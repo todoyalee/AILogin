@@ -21,7 +21,7 @@ class TeamDetailsScreen extends StatefulWidget {
     required this.teamId,
     required this.teamName,
     required this.tournamentId,
-    required this.sesonId,
+    required this.sesonId, required String seasonId,
   }) : super(key: key);
 
   @override
@@ -303,8 +303,8 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                 // padding: const EdgeInsets.all(1),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 1,
                   childAspectRatio: 1.8,
                 ),
                 itemCount: players.length,
@@ -571,7 +571,7 @@ Widget _buildStatisticsTab() {
                 ),
                 child: Center(
                   child: Lottie.asset(
-                    'images/t.json',
+                    'assets/images/t.json',
                     width: 100,
                     height: 100,
                   ),
@@ -880,12 +880,12 @@ Widget _buildSummaryCard(String title, String value, Color color, IconData icon)
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(0),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: color.withOpacity(0.2),

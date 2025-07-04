@@ -112,7 +112,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen>
                       child: Opacity(
                         opacity: 0.15,
                         child: Image.asset(
-                          'images/one.jpg', // Add this to your assets
+                          'assets/images/one.jpg', // Add this to your assets
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -162,7 +162,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen>
                                 child: Opacity(
                                   opacity: 0.2,
                                   child: Image.asset(
-                                    'images/one.jpg', // Add this to your assets
+                                    'assets/images/one.jpg', // Add this to your assets
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -175,7 +175,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen>
                                 child: Opacity(
                                   opacity: 0.3,
                                   child: Lottie.asset(
-                                    'images/playerr.json', // Add football player animation
+                                    'assets/images/playerr.json', // Add football player animation
                                     width: 180,
                                     height: 180,
                                   ),
@@ -219,7 +219,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Lottie.asset(
-                                                          'images/p2.json', // Add football player animation
+                                                          'assets/images/p2.json', // Add football player animation
 // Add football loading animation
                               width: 120,
                               height: 120,

@@ -13,11 +13,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 class BouncingBallButton extends StatefulWidget {
   final String tournamentId;
   final String seasonId;
+  final Widget targetScreen;
 
   const BouncingBallButton({
     Key? key,
     required this.tournamentId,
     required this.seasonId,
+    required this.targetScreen,
   }) : super(key: key);
 
   @override
@@ -78,42 +80,36 @@ class _BouncingBallButtonState extends State<BouncingBallButton>
           offset: Offset(0, _verticalMovement.value),
           child: Transform.scale(
             scale: _scale.value,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Colors.deepOrange, Colors.amberAccent],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: _shadow.value,
-                    spreadRadius: _shadow.value / 2,
-                    offset: const Offset(0, 4),
-                  )
-                ],
-              ),
-              child: GestureDetector(  // Replaced InkWell with GestureDetector
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => TeamOfWeekScreen(
-                        tournamentId: widget.tournamentId,
-                        seasonId: widget.seasonId,
-                      ),
-                    ),
-                  );
-                },
-                child: const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Icon(
-                    Icons.sports_soccer,
-                    size: 30,
-                    color: Colors.white,
+            child: GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => widget.targetScreen),
+                );
+              },
+              child: Container(
+                width: 60,  // Explicit size
+                height: 60, // Explicit size
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Colors.deepOrange, Colors.amberAccent],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: _shadow.value,
+                      spreadRadius: _shadow.value / 2,
+                      offset: const Offset(0, 4),
+                    )
+                  ],
+                ),
+                child: const Icon(
+                  Icons.sports_soccer,
+                  size: 30,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -209,180 +205,56 @@ class _StandingsScreenState extends State<StandingsScreen> {
 SliverToBoxAdapter(
   child: Padding(
     padding: const EdgeInsets.all(16.0),
-    child: 
-//     TweenAnimationBuilder(
-//   duration: const Duration(milliseconds: 800),
-//   tween: Tween<double>(begin: 1.0, end: 0.95),
-//   curve: Curves.easeInOut,
-//   builder: (context, scale, child) {
-//     return Transform.scale(
-//       scale: scale,
-//       child: Container(
-//         decoration: BoxDecoration(
-//           shape: BoxShape.circle,
-//           gradient: LinearGradient(
-//             colors: [Colors.deepOrange, Colors.amberAccent],
-//             begin: Alignment.topLeft,
-//             end: Alignment.bottomRight,
-//           ),
-//           boxShadow: [
-//             BoxShadow(
-//               color: Colors.black.withOpacity(0.3),
-//               blurRadius: 8,
-//               spreadRadius: 2,
-//             )
-//           ],
-//         ),
-//         child: Material(
-//           color: Colors.transparent,
-//           child: InkWell(
-//             borderRadius: BorderRadius.circular(50),
-//             onTap: () {
-//               Navigator.push(
-//                 context,
-//                 MaterialPageRoute(
-//                   builder: (context) => TeamOfWeekScreen(
-//                     tournamentId: widget.tournamentId,
-//                     seasonId: widget.seasonId,
-//                   ),
-//                 ),
-//               );
-//             },
-//             child: Padding(
-//               padding: const EdgeInsets.all(16),
-//               child: Icon(
-//                 Icons.sports_soccer, // Football-specific icon
-//                 size: 30,
-//                 color: Colors.white,
-//               ),
-//             ),
-//           ),
-//         ),
-//       ),
-//     );
-//   },
-// )
-
-
-
-BouncingBallButton(
-  tournamentId: widget.tournamentId,
-  seasonId: widget.seasonId,
-)
-//     ElevatedButton(
-//       style: ElevatedButton.styleFrom(
-//         backgroundColor: Colors.yellow.shade700,
-//         padding: const EdgeInsets.symmetric(vertical: 16),
-//         shape: RoundedRectangleBorder(
-//           borderRadius: BorderRadius.circular(12),
-//         ),
-//       ),
-//       onPressed: () {
-//         Navigator.push(
-//           context,
-//           MaterialPageRoute(
-//             builder: (context) => TeamOfWeekScreen(
-//               tournamentId: widget.tournamentId,
-//               seasonId: widget.seasonId,
-//             ),
-//           ),
-//         );
-//       },
-//       child: ShaderMask(
-//   shaderCallback: (bounds) => LinearGradient(
-//     colors: [Colors.deepOrange, Colors.amberAccent],
-//     begin: Alignment.topLeft,
-//     end: Alignment.bottomRight,
-//   ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
-//   child: const Text(
-//     'View Previous Rounds',
-//     style: TextStyle(
-//       fontSize: 20,
-//       fontWeight: FontWeight.bold,
-//       color: Colors.black87, // Dark text on yellow background
-//       letterSpacing: 1.5,
-//       shadows: [
-//         Shadow(
-//           offset: Offset(0, 1),
-//           blurRadius: 2,
-//           color: Colors.black26,
-//         ),
-//       ],
-//     ),
-//   ),
-// ),
-
-
-//     ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // First button with animation space
+        SizedBox(
+          width: 80,  // Increased to allow for bounce movement
+          height: 80, // Increased to allow for vertical movement
+          child: OverflowBox(
+            maxWidth: 100,  // Allow button to expand beyond container
+            maxHeight: 100, // Allow button to move upward
+            child: BouncingBallButton(
+              tournamentId: widget.tournamentId,
+              seasonId: widget.seasonId,
+              targetScreen: TeamOfWeekScreen(
+                tournamentId: widget.tournamentId,
+                seasonId: widget.seasonId,
+              ),
+            ),
+          ),
+        ),
+        
+        const SizedBox(width: 16),
+        
+        // Second button with animation space
+        SizedBox(
+          width: 80,
+          height: 80,
+          child: OverflowBox(
+            maxWidth: 100,
+            maxHeight: 100,
+            child: BouncingBallButton(
+              tournamentId: widget.tournamentId,
+              seasonId: widget.seasonId,
+              targetScreen: FixturesScreen(
+                tournamentId: widget.tournamentId,
+                seasonId: widget.seasonId,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
   ),
 ),
 
 
          // In StandingsScreen build method (after the SliverAppBar)
-SliverToBoxAdapter(
-  child: Padding(
-    padding: const EdgeInsets.all(16.0),
-    child: 
-//      TweenAnimationBuilder(
-//   duration: const Duration(milliseconds: 800),
-//   tween: Tween<double>(begin: 1.0, end: 0.95),
-//   curve: Curves.easeInOut,
-//   builder: (context, scale, child) {
-//     return Transform.scale(
-//       scale: scale,
-//       child: Container(
-//         decoration: BoxDecoration(
-//           shape: BoxShape.circle,
-//           gradient: LinearGradient(
-//             colors: [Colors.deepOrange, Colors.amberAccent],
-//             begin: Alignment.topLeft,
-//             end: Alignment.bottomRight,
-//           ),
-//           boxShadow: [
-//             BoxShadow(
-//               color: Colors.black.withOpacity(0.3),
-//               blurRadius: 8,
-//               spreadRadius: 2,
-//             )
-//           ],
-//         ),
-//         child: Material(
-//           color: Colors.transparent,
-//           child: InkWell(
-//             borderRadius: BorderRadius.circular(50),
-//             onTap: () {
-//               Navigator.push(
-//                 context,
-//                 MaterialPageRoute(
-//                   builder: (context) => FixturesScreen(
-//                     tournamentId: widget.tournamentId,
-//                     seasonId: widget.seasonId,
-//                   ),
-//                 ),
-//               );
-//             },
-//             child: Padding(
-//               padding: const EdgeInsets.all(16),
-//               child: Icon(
-//                 Icons.sports_soccer, // Football-specific icon
-//                 size: 30,
-//                 color: Colors.white,
-//               ),
-//             ),
-//           ),
-//         ),
-//       ),
-//     );
-//   },
-// )
-BouncingBallButton(
-  tournamentId: widget.tournamentId,
-  seasonId: widget.seasonId,
-)
+
     
-  ),
-),   
-          // Content area
+       // Content area
           FutureBuilder<List<Standing>>(
             future: _standingsFuture,
             builder: (context, snapshot) {
@@ -542,7 +414,7 @@ Navigator.push(
                 // teamName: standing.team.name, 
                 
                 
-                 tournamentId: widget.tournamentId, sesonId: widget.seasonId,teamName: standing.team.name,
+                 tournamentId: widget.tournamentId, sesonId: widget.seasonId,teamName: standing.team.name, seasonId: widget.seasonId,
           //       // sesonId: widget.seasonId, tourId: widget.tournamentId
     ),
     // transitionsBuilder: (_, animation, secondaryAnimation, child) {
