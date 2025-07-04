@@ -1,15 +1,36 @@
+// import 'dart:async';
+// import 'dart:ui' as ui;
+// import 'dart:io';
+// import 'dart:math';
+//   import 'dart:io';
+// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+// import 'package:path/path.dart' as p;
+// import 'package:permission_handler/permission_handler.dart';
+// import 'package:image_gallery_saver/image_gallery_saver.dart';
+
+// import 'package:flutter/material.dart';
+// import 'package:video_player/video_player.dart';
+// import 'package:path_provider/path_provider.dart';
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+// import 'package:file_picker/file_picker.dart';
+// import 'package:share_plus/share_plus.dart';   
+// import 'package:file_picker/file_picker.dart';
 import 'dart:async';
+import 'package:path/path.dart' as p;
 import 'dart:ui' as ui;
 import 'dart:io';
-import 'dart:math';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:saver_gallery/saver_gallery.dart';
+import 'dart:math' as math;
+
+// import 'package:gallery_saver/gallery_saver.dart';
+
 import 'dart:math' as math;
 
 enum EditorMode { draw, movePlayer, idle }
@@ -113,7 +134,7 @@ class DrawingElement {
   });
 }
 
-class MVE extends StatefulWidget {
+class   MVE extends StatefulWidget {
   @override
   State createState() => _MVEState();
 }
@@ -176,20 +197,76 @@ class _MVEState extends State<MVE> {
       if (currentFrame < 0) currentFrame = frameTimes.length - 1;
     }
   }
-
-  Future pickVideo() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.video);
-    if (res?.files.single.path != null) {
-      _videoPath = res!.files.single.path;
-      _controller?.dispose();
-      _controller = VideoPlayerController.file(File(_videoPath!))
-        ..addListener(_updateFrameTimes)
-        ..addListener(() => setState(() {}));
-      await _controller!.initialize();
-      _updateFrameTimes();
-      setState(() {});
-    }
+  Future<void> saveVideoToDownloads(BuildContext context) async {
+  if (_videoPath == null || _controller == null || !_controller!.value.isInitialized) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('❌ No video loaded')),
+    );
+    return;
   }
+
+  try {
+    // Request storage permission
+    if (!await Permission.storage.request().isGranted) {
+      if (Platform.isAndroid && await Permission.manageExternalStorage.request().isGranted) {
+        // For Android 13+, manageExternalStorage might be needed
+      } else {
+        throw Exception('Storage permission not granted');
+      }
+    }
+
+    // Get downloads directory
+    Directory? downloadsDir;
+    if (Platform.isAndroid) {
+      downloadsDir = Directory('/storage/emulated/0/Download');
+      if (!await downloadsDir.exists()) {
+        await downloadsDir.create(recursive: true);
+      }
+    } else if (Platform.isIOS) {
+      downloadsDir = await getApplicationDocumentsDirectory();
+    }
+
+    if (downloadsDir == null) {
+      throw Exception('Could not access downloads directory');
+    }
+
+    final fileName = p.basename(_videoPath!);
+    final outputPath = '${downloadsDir.path}/downloaded_$fileName';
+    final sourceFile = File(_videoPath!);
+    await sourceFile.copy(outputPath);
+
+    if (await File(outputPath).exists()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('✅ Video downloaded to: $outputPath')),
+      );
+    } else {
+      throw Exception('Output video file not found at: $outputPath');
+    }
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('❌ Failed to download video: ${e.toString()}')),
+    );
+  }
+}
+ Future pickVideo() async {
+  final res = await FilePicker.platform.pickFiles(type: FileType.video);
+  if (res?.files.single.path != null) {
+    _videoPath = res!.files.single.path;
+    final appDir = await getApplicationDocumentsDirectory();
+    final permanentPath = '${appDir.path}/video_${DateTime.now().millisecondsSinceEpoch}.mp4';
+
+    await File(_videoPath!).copy(permanentPath);
+    _videoPath = permanentPath;
+
+    _controller?.dispose();
+    _controller = VideoPlayerController.file(File(_videoPath!))
+      ..addListener(_updateFrameTimes)
+      ..addListener(() => setState(() {}));
+
+    await _controller!.initialize();
+    _updateFrameTimes();
+    setState(() {});
+  }}
 
   void clearAll() {
     players.clear();
@@ -308,175 +385,7 @@ class _MVEState extends State<MVE> {
     setState(() {});
   }
 
-Future<void> exportVideo() async {
-  print("Exporting video with overlays...");
-  if (_controller == null || _videoPath == null || !_controller!.value.isInitialized) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("No video loaded")),
-    );
-    return;
-  }
 
-  try {
-    // Save to app's documents directory
-    final documentsDir = await getApplicationDocumentsDirectory();
-    final outPath = '${documentsDir.path}/annotated_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
-    final temp = await getTemporaryDirectory();
-    final overlaysDir = Directory('${temp.path}/overlays');
-    if (await overlaysDir.exists()) await overlaysDir.delete(recursive: true);
-    await overlaysDir.create();
-
-    // Create a map to store elements per frame
-    final frameElements = <int, List<dynamic>>{};
-
-    // Process players with interpolation
-    for (final player in players) {
-      final startFrame = (player.startTime / frameDuration).floor();
-      final endFrame = (player.endTime / frameDuration).ceil();
-
-      for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame < 0 || frame >= frameTimes.length) continue;
-        final frameTime = frameTimes[frame];
-        final progress = ((frameTime - player.startTime) /
-                (player.endTime - player.startTime))
-            .clamp(0, 1);
-        final position = player.isMoving && player.moveTarget != null
-            ? Offset.lerp(player.position, player.moveTarget!, progress.toDouble())!
-            : player.position;
-
-        frameElements.putIfAbsent(frame, () => []).add({
-          'type': 'player',
-          'player': player.copyWith(position: position),
-        });
-      }
-    }
-
-    // Process drawings
-    for (final drawing in drawings) {
-      final startFrame = (drawing.startTime / frameDuration).floor();
-      final endFrame = (drawing.endTime / frameDuration).ceil();
-
-      for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame < 0 || frame >= frameTimes.length) continue;
-        frameElements.putIfAbsent(frame, () => []).add({
-          'type': 'drawing',
-          'drawing': drawing,
-        });
-      }
-    }
-
-    // Process arrows
-    for (final arrow in arrows) {
-      final startFrame = (arrow.startTime / frameDuration).floor();
-      final endFrame = (arrow.endTime / frameDuration).ceil();
-
-      for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame < 0 || frame >= frameTimes.length) continue;
-        frameElements.putIfAbsent(frame, () => []).add({
-          'type': 'arrow',
-          'arrow': arrow,
-        });
-      }
-    }
-
-    // Generate combined overlays per frame
-    for (final entry in frameElements.entries) {
-      final frame = entry.key;
-      final elements = entry.value;
-      final overlayBytes = await _createCombinedOverlay(
-        elements,
-        _controller!.value.size,
-      );
-      final path = '${overlaysDir.path}/overlay_$frame.png';
-      await File(path).writeAsBytes(overlayBytes);
-    }
-
-    // Build FFmpeg command
-    final hasOverlays = frameElements.isNotEmpty;
-    final inputs = ['-i', _videoPath!];
-    final filters = <String>[];
-    final overlayInputs = <String>[];
-
-    if (hasOverlays) {
-      overlayInputs.add('-i');
-      overlayInputs.add('${overlaysDir.path}/overlay_%d.png');
-      filters.add(
-        '[0:v][1:v]overlay=enable=\'gte(n,0)\':eof_action=pass:shortest=1,format=yuv420p[outv]',
-      );
-    }
-
-    final cmd = [
-      ...inputs,
-      ...overlayInputs,
-      if (hasOverlays) '-filter_complex',
-      if (hasOverlays) filters.join(';'),
-      if (hasOverlays) '-map',
-      if (hasOverlays) '[outv]',
-      if (!hasOverlays) '-c:v',
-      if (!hasOverlays) 'copy',
-      '-map',
-      '0:a?',
-      '-c:a',
-      'copy',
-      '-y',
-      outPath,
-    ].join(' ');
-
-    print("Executing command: ffmpeg $cmd");
-
-    final session = await FFmpegKit.execute(cmd);
-    final rc = await session.getReturnCode();
-    final logs = await session.getAllLogsAsString();
-    print("FFmpeg Logs: $logs");
-
-    if (rc != null && rc.isValueSuccess()) {
-      final savedFile = File(outPath);
-      if (await savedFile.exists()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Video saved successfully to $outPath"),
-            action: SnackBarAction(
-              label: 'Share',
-              onPressed: () async {
-                await Share.shareXFiles([XFile(outPath)],
-                    text: 'Check out my annotated football video!');
-              },
-            ),
-          ),
-        );
-
-        // Reinitialize the video player
-        await _controller?.dispose();
-        _controller = VideoPlayerController.file(savedFile)
-          ..addListener(_updateFrameTimes)
-          ..addListener(() => setState(() {}));
-        await _controller!.initialize();
-        _videoPath = outPath;
-        _updateFrameTimes();
-        setState(() {});
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to verify saved video")),
-        );
-      }
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            // "Export failed. Error code: ${rc?.getValue()}\n${logs.substring(0, logs.length > 200 ? 200 : logs.length)}",
-        '',
-          ),
-        ),
-      );
-    }
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Error during export: $e")),
-    );
-  }
-}
- 
   
   Future<List<int>> _createPlayerOverlay(PlayerFigure player, Size videoSize) async {
     final recorder = ui.PictureRecorder();
@@ -506,7 +415,7 @@ Future<void> exportVideo() async {
     );
 
     if (player.isMoving && player.moveTarget != null) {
-      final angle = atan2(
+      final angle = math.atan2(
         player.moveTarget!.dy - center.dy,
         player.moveTarget!.dx - center.dx,
       );
@@ -514,8 +423,8 @@ Future<void> exportVideo() async {
       canvas.drawLine(
   center,
   Offset(
-    center.dx + cos(angle) * size * 0.6,
-    center.dy + sin(angle) * size * 0.6,
+    center.dx + math.cos(angle) * size * 0.6,
+    center.dy + math.sin(angle) * size * 0.6,
   ),
   Paint()..color = Colors.white,
 );
@@ -622,7 +531,7 @@ void _drawPlayer(Canvas canvas, PlayerFigure player, ui.Size videoSize) {
 
   // Draw movement line if needed
   if (player.isMoving && player.moveTarget != null) {
-    final angle = atan2(
+    final angle = math.atan2(
       player.moveTarget!.dy - center.dy,
       player.moveTarget!.dx - center.dx,
     );
@@ -630,8 +539,8 @@ void _drawPlayer(Canvas canvas, PlayerFigure player, ui.Size videoSize) {
     canvas.drawLine(
       center,
       Offset(
-        center.dx + cos(angle) * size * 0.6,
-        center.dy + sin(angle) * size * 0.6,
+        center.dx + math.cos(angle) * size * 0.6,
+        center.dy + math.sin(angle) * size * 0.6,
       ),
       Paint()
         ..color = Colors.white
@@ -734,7 +643,47 @@ void _drawArrow3(Canvas canvas, ArrowFigure arrow, Size videoSize) {
   
   canvas.restore();
 }
-  
+
+
+// Future<void> saveVideoToGallery(String filePath, BuildContext context) async {
+//   try {
+//     final File videoFile = File(filePath);
+//     if (!await videoFile.exists()) {
+//       throw Exception('Output file not found');
+//     }
+
+//     // For Android
+//     if (Platform.isAndroid) {
+//       final directory = await getExternalStorageDirectory();
+//       final publicDir = Directory('${directory?.path}/Movies');
+//       if (!await publicDir.exists()) {
+//         await publicDir.create(recursive: true);
+//       }
+      
+//       final newPath = '${publicDir.path}/exported_${DateTime.now().millisecondsSinceEpoch}.mp4';
+//       await videoFile.copy(newPath);
+      
+//       // Trigger media scan
+//       MediaScannerConnection.scanFile(
+//         context, 
+//         [newPath], 
+//         ['video/mp4'],
+//         (path, uri) {}
+//       );
+//     }
+//     // For iOS
+//     else if (Platform.isIOS) {
+//       await GallerySaver.saveVideo(filePath);
+//     }
+
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(content: Text('✅ Video saved to gallery!')),
+//     );
+//   } catch (e) {
+//     throw Exception('Gallery save failed: $e');
+//   }
+// }
+
 
   Future<List<int>> _createDrawingOverlay(DrawingElement drawing, Size videoSize) async {
     final recorder = ui.PictureRecorder();
@@ -810,6 +759,121 @@ Future<List<int>> _createArrowOverlay(
   );
   final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
   return byteData!.buffer.asUint8List();
+
+}
+Future<void> saveVideo() async {
+  if (_videoPath == null || _controller == null || !_controller!.value.isInitialized) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('❌ No video loaded')),
+    );
+    return;
+  }
+
+  try {
+    // Request storage permission
+    if (!await Permission.storage.request().isGranted) {
+      if (Platform.isAndroid && await Permission.manageExternalStorage.request().isGranted) {
+        // For Android 13+, manageExternalStorage might be needed
+      } else {
+        throw Exception('Storage permission not granted');
+      }
+    }
+
+    // Get downloads directory
+    Directory? downloadsDir;
+    if (Platform.isAndroid) {
+      downloadsDir = Directory('/storage/emulated/0/Download');
+      if (!await downloadsDir.exists()) {
+        await downloadsDir.create(recursive: true);
+      }
+    } else if (Platform.isIOS) {
+      downloadsDir = await getApplicationDocumentsDirectory();
+    }
+
+    if (downloadsDir == null) {
+      throw Exception('Could not access downloads directory');
+    }
+
+    final outputPath = '${downloadsDir.path}/exported_video_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    final tempDir = await getTemporaryDirectory();
+    final overlayPath = '${tempDir.path}/overlay_${DateTime.now().millisecondsSinceEpoch}.png';
+
+    // Generate overlay image
+    final videoSize = Size(
+      _controller!.value.size.width,
+      _controller!.value.size.height,
+    );
+    final elements = [
+      ...drawings.map((d) => {'type': 'drawing', 'drawing': d}),
+      ...players.map((p) => {'type': 'player', 'player': p}),
+      ...arrows.map((a) => {'type': 'arrow', 'arrow': a}),
+    ];
+    final overlayBytes = await _createCombinedOverlay(elements, videoSize);
+
+    // Save overlay image
+    await File(overlayPath).writeAsBytes(overlayBytes);
+
+    // FFmpeg command to apply overlay
+    final command = [
+      '-y', // Overwrite output file if it exists
+      '-i', _videoPath!, // Input video
+      '-i', overlayPath, // Overlay image
+      '-filter_complex', '[0:v][1:v]overlay=0:0:enable=\'between(t,0,${_controller!.value.duration.inSeconds})\'[v]',
+      '-map', '[v]', // Output video stream
+      '-map', '0:a?', // Copy audio stream if present
+      '-c:v', 'libx264', // Video codec
+      '-c:a', 'copy', // Copy audio without re-encoding
+      outputPath, // Output file
+    ];
+
+    final session = await FFmpegKit.executeWithArguments(command);
+    final returnCode = await session.getReturnCode();
+
+    // Clean up temporary overlay file
+    await File(overlayPath).delete();
+
+    if (returnCode != null && ReturnCode.isSuccess(returnCode)) {
+      if (await File(outputPath).exists()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✅ Video with overlays saved to: $outputPath')),
+        );
+      } else {
+        throw Exception('Output video file not found at: $outputPath');
+      }
+    } else {
+      final logs = await session.getAllLogsAsString();
+      throw Exception('FFmpeg failed: ${logs ?? "Unknown error"}');
+    }
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('❌ Failed to save video: ${e.toString()}')),
+    );
+  }
+}
+String _generateOverlayFilters() {
+  final filters = StringBuffer();
+  final videoDuration = _controller!.value.duration.inSeconds;
+
+  // Generate player overlays
+  for (final player in players) {
+    filters.write(
+      'drawbox=enable=\'between(t,${player.startTime},${player.endTime})\''
+      ':x=${player.position.dx - 25}:y=${player.position.dy - 25}'
+      ':w=50:h=50:color=${player.jerseyColor.value.toRadixString(16).padLeft(8, '0')}@0.8:t=fill,'
+    );
+  }
+
+  // Generate arrows
+  for (final arrow in arrows) {
+    // Simplified arrow drawing - implement actual arrow drawing logic
+    filters.write(
+      'drawbox=enable=\'between(t,${arrow.startTime},${arrow.endTime})\''
+      ':x=${arrow.position.dx}:y=${arrow.position.dy}:w=30:h=10'
+      ':color=red@0.8:t=fill,'
+    );
+  }
+
+  return filters.toString();
 }
 
 
@@ -844,8 +908,12 @@ Future<List<int>> _createArrowOverlay(
         actions: [
           IconButton(icon: Icon(Icons.upload_file), onPressed: pickVideo),
           IconButton(icon: Icon(Icons.clear), onPressed: clearAll),
-          IconButton(icon: Icon(Icons.save), onPressed: exportVideo),
-          IconButton(
+IconButton(
+      icon: Icon(Icons.download),
+      onPressed: () => saveVideoToDownloads(context),
+      tooltip: 'Download Original Video',
+    ),
+IconButton(
             icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
             onPressed: toggleFrameByFrame,
           ),

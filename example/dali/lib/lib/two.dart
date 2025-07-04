@@ -6,7 +6,7 @@ import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:saver_gallery/saver_gallery.dart';
+// import 'package:saver_gallery/saver_gallery.dart';
 
 
 class PlayerFigure {
@@ -323,11 +323,7 @@ class _VE2State extends State<VE2> {
   final rc = await session.getReturnCode();
 
   if (rc != null && rc.isValueSuccess()) {
-    await SaverGallery.saveFile(
-      filePath: outPath, 
-      fileName: 'edited_video.mp4', 
-      skipIfExists: true
-    );
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text("Video saved successfully!"))
     );

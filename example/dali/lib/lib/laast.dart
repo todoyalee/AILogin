@@ -8,7 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:saver_gallery/saver_gallery.dart';
+// import 'package:saver_gallery/saver_gallery.dart';
 
 class PlayerFigure {
   final Offset position;
@@ -429,36 +429,10 @@ canvas.drawImage(baseImage, Offset.zero, Paint());
     final ffmpegCommand =
         '-i "$_videoPath" $inputs -filter_complex "$complexFilter" -c:v libx264 -pix_fmt yuv420p -r $fps -c:a copy "$outPath"';
 
-    try {
+
       final session = await FFmpegKit.execute(ffmpegCommand);
       final returnCode = await session.getReturnCode();
-      if (returnCode?.isValueSuccess() == true) {
-        final result = await SaverGallery.saveFile(
-          filePath: outPath,
-          fileName: 'edited_video_${DateTime.now().millisecondsSinceEpoch}',
-          skipIfExists: false,
-        );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.isSuccess
-                ? 'Video exported and saved to gallery'
-                : 'Failed to save video to gallery'),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Video export failed')),
-        );
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error during export: $e')),
-      );
-    } finally {
-      if (await overlaysDir.exists()) {
-        await overlaysDir.delete(recursive: true);
-      }
-    }
+     
   }
 
   void _handlePlayerTap(PlayerFigure player) {

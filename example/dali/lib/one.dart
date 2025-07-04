@@ -7,7 +7,10 @@ import 'package:video_player/video_player.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:saver_gallery/saver_gallery.dart';
+// import 'package:saver_gallery/saver_gallery.dart';
+import 'dart:io';
+import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -176,6 +179,34 @@ void dispose() {
   super.dispose();
 }
   
+  // Add this method inside your _MVEState class
+Future<void> saveVideoToGallery(String filePath, BuildContext context) async {
+  try {
+    final videoFile = File(filePath);
+    if (!await videoFile.exists()) {
+      throw Exception('Output file not found');
+    }
+
+    // Request storage permission
+    final status = await Permission.storage.request();
+    if (!status.isGranted) {
+      throw Exception('Storage permission denied');
+    }
+
+    // Use image_gallery_saver_plus that's already in your dependencies
+    final result = await ImageGallerySaverPlus.saveFile(filePath);
+
+    if (result != null && result['isSuccess'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('✅ Video saved to gallery!')),
+      );
+    } else {
+      throw Exception('Gallery save returned false');
+    }
+  } catch (e) {
+    throw Exception('Gallery save failed: $e');
+  }
+}
 
   void _updateFrameTimes() {
     if (_controller == null || !_controller!.value.isInitialized) return;
@@ -359,104 +390,100 @@ void addArrow() {
     setState(() {});
   }
 
-  Future<void> exportVideo() async {
-    if (_controller == null || _videoPath == null) return;
+    Future<void> exportVideo() async {
+      if (_controller == null || _videoPath == null) return;
 
-    final temp = await getTemporaryDirectory();
-    final originalFile = File(_videoPath!);
-    final originalDir = originalFile.parent.path;
-    final outPath = '$originalDir/dalou_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final temp = await getTemporaryDirectory();
+      final originalFile = File(_videoPath!);
+      final originalDir = originalFile.parent.path;
+      final outPath = '$originalDir/dalou_${DateTime.now().millisecondsSinceEpoch}.mp4';
 
-    final overlaysDir = Directory('${temp.path}/overlays');
-    if (await overlaysDir.exists()) {
-      await overlaysDir.delete(recursive: true);
-    }
-    await overlaysDir.create();
-
-    Map<int, List<int>> frameOverlays = {};
-
-    // Process players
-    for (var player in players) {
-      final startFrame = (player.startTime / frameDuration).floor();
-      final endFrame = (player.endTime / frameDuration).ceil();
-
-      for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame >= 0 && frame < frameTimes.length) {
-          final overlay = await _createPlayerOverlay(player, _controller!.value.size);
-          frameOverlays[frame] = overlay;
-        }
+      final overlaysDir = Directory('${temp.path}/overlays');
+      if (await overlaysDir.exists()) {
+        await overlaysDir.delete(recursive: true);
       }
-    }
+      await overlaysDir.create();
 
-    for (var drawing in drawings) {
-      final startFrame = (drawing.startTime / frameDuration).floor();
-      final endFrame = (drawing.endTime / frameDuration).ceil();
+      Map<int, List<int>> frameOverlays = {};
 
-      for (int frame = startFrame; frame <= endFrame; frame++) {
-        if (frame >= 0 && frame < frameTimes.length) {
-          final overlay = await _createDrawingOverlay(drawing, _controller!.value.size);
-          if (frameOverlays.containsKey(frame)) {
-            frameOverlays[frame] = overlay;
-          } else {
+      // Process players
+      for (var player in players) {
+        final startFrame = (player.startTime / frameDuration).floor();
+        final endFrame = (player.endTime / frameDuration).ceil();
+
+        for (int frame = startFrame; frame <= endFrame; frame++) {
+          if (frame >= 0 && frame < frameTimes.length) {
+            final overlay = await _createPlayerOverlay(player, _controller!.value.size);
             frameOverlays[frame] = overlay;
           }
         }
       }
-    }
 
-    for (var entry in frameOverlays.entries) {
-      final path = '${overlaysDir.path}/overlay_${entry.key}.png';
-      await File(path).writeAsBytes(entry.value);
-    }
+      for (var drawing in drawings) {
+        final startFrame = (drawing.startTime / frameDuration).floor();
+        final endFrame = (drawing.endTime / frameDuration).ceil();
 
-    String filterComplex = '';
-    List<String> overlayInputs = [];
-    int overlayCount = 0;
-
-    var sortedFrames = frameOverlays.keys.toList()..sort();
-
-    for (int frame in sortedFrames) {
-      final time = frameTimes[frame];
-      final path = '${overlaysDir.path}/overlay_$frame.png';
-      overlayInputs.add('-i $path');
-
-      if (overlayCount == 0) {
-        filterComplex += '[0:v][1:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp0]';
-      } else {
-        filterComplex += '; [tmp${overlayCount - 1}][${overlayCount + 1}:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp$overlayCount]';
+        for (int frame = startFrame; frame <= endFrame; frame++) {
+          if (frame >= 0 && frame < frameTimes.length) {
+            final overlay = await _createDrawingOverlay(drawing, _controller!.value.size);
+            if (frameOverlays.containsKey(frame)) {
+              frameOverlays[frame] = overlay;
+            } else {
+              frameOverlays[frame] = overlay;
+            }
+          }
+        }
       }
-      overlayCount++;
+
+      for (var entry in frameOverlays.entries) {
+        final path = '${overlaysDir.path}/overlay_${entry.key}.png';
+        await File(path).writeAsBytes(entry.value);
+      }
+
+      String filterComplex = '';
+      List<String> overlayInputs = [];
+      int overlayCount = 0;
+
+      var sortedFrames = frameOverlays.keys.toList()..sort();
+
+      for (int frame in sortedFrames) {
+        final time = frameTimes[frame];
+        final path = '${overlaysDir.path}/overlay_$frame.png';
+        overlayInputs.add('-i $path');
+
+        if (overlayCount == 0) {
+          filterComplex += '[0:v][1:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp0]';
+        } else {
+          filterComplex += '; [tmp${overlayCount - 1}][${overlayCount + 1}:v] overlay=enable=\'between(t,$time,${time + frameDuration})\' [tmp$overlayCount]';
+        }
+        overlayCount++;
+      }
+
+      final inputs = ['-i', '$_videoPath', ...overlayInputs].join(' ');
+      final mapOutput = overlayCount > 0 
+        ? '-map [tmp${overlayCount - 1}] -map 0:a?'
+        : '-map 0:v -map 0:a?';
+
+      final cmd = overlayCount > 0
+        ? '$inputs -filter_complex "$filterComplex" $mapOutput -c:a copy "$outPath"'
+        : '$inputs -c copy "$outPath"';
+
+      print("Executing command: $cmd");
+
+      final session = await FFmpegKit.execute(cmd);
+      final rc = await session.getReturnCode();
+
+      if (rc != null && rc.isValueSuccess()) {
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Video saved successfully!"))
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
+        );
+      }
     }
-
-    final inputs = ['-i', '$_videoPath', ...overlayInputs].join(' ');
-    final mapOutput = overlayCount > 0 
-      ? '-map [tmp${overlayCount - 1}] -map 0:a?'
-      : '-map 0:v -map 0:a?';
-
-    final cmd = overlayCount > 0
-      ? '$inputs -filter_complex "$filterComplex" $mapOutput -c:a copy "$outPath"'
-      : '$inputs -c copy "$outPath"';
-
-    print("Executing command: $cmd");
-
-    final session = await FFmpegKit.execute(cmd);
-    final rc = await session.getReturnCode();
-
-    if (rc != null && rc.isValueSuccess()) {
-      await SaverGallery.saveFile(
-        filePath: outPath, 
-        fileName: 'edited_video.mp4', 
-        skipIfExists: true
-      );
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Video saved successfully!"))
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Export failed. Error code: ${rc?.getValue()}"))
-      );
-    }
-  }
 
   Future<List<int>> _createPlayerOverlay(PlayerFigure player, Size videoSize) async {
     final recorder = ui.PictureRecorder();
