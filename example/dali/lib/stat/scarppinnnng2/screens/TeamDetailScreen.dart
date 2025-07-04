@@ -305,7 +305,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                   crossAxisCount: 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: 1.7,
+                  childAspectRatio: 1.8,
                 ),
                 itemCount: players.length,
                 itemBuilder: (context, index) {
@@ -415,7 +415,7 @@ Widget _buildPlayerCard(Player player) {
                   overflow: TextOverflow.ellipsis,
                 ),
                 
-                const SizedBox(height: 4),
+                const SizedBox(height: 9),
                 
                 Wrap(
                   spacing: 10,
@@ -436,6 +436,7 @@ Widget _buildPlayerCard(Player player) {
                         ),
                       ],
                     ),
+                    SizedBox(height: 8,),
                     
                     // Age with icon
                     Row(
