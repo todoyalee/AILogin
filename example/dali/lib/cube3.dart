@@ -4,7 +4,7 @@ import 'package:vector_math/vector_math_64.dart' as vector;
 import 'package:dali/l.dart';
 
 class Football3DOnboarding extends StatefulWidget {
-  const Football3DOnboarding({Key? key}) : super(key: key);
+  const   Football3DOnboarding({Key? key}) : super(key: key);
 
   @override
   _Football3DOnboardingState createState() => _Football3DOnboardingState();
@@ -42,7 +42,9 @@ class _Football3DOnboardingState extends State<Football3DOnboarding>
       "color": Colors.amber,
       "icon": Icons.timeline,
     },
+    
   ];
+  
 
   @override
   void initState() {
@@ -87,10 +89,9 @@ class _Football3DOnboardingState extends State<Football3DOnboarding>
     
     // Auto-advance pages
     _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() {
-          _currentPage = (_currentPage + 1) % _totalPages;
-        });
+        if (status == AnimationStatus.completed && mounted) {
+           setState(() => _currentPage = (_currentPage + 1) % _totalPages);
+
         _controller.reset();
         _controller.forward();
       }
@@ -104,6 +105,13 @@ class _Football3DOnboardingState extends State<Football3DOnboarding>
     _controller.dispose();
     super.dispose();
   }
+  void _skipOnboarding() {
+  _controller.stop(); // Stop the auto-advance animation
+  Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(builder: (context) => const LoginScreen()),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +121,23 @@ class _Football3DOnboardingState extends State<Football3DOnboarding>
         builder: (context, child) {
           return Stack(
             children: [
+
+              Positioned(
+  top: MediaQuery.of(context).padding.top + 20,
+  right: 20,
+  child: TextButton(
+    onPressed: () => _skipOnboarding(),
+    child: const Text(
+      "SKIP",
+      style: TextStyle(
+        color: Colors.white70,
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 1.1,
+      ),
+    ),
+  ),
+),
               // Animated background
               _buildAnimatedBackground(),
               
@@ -127,6 +152,9 @@ class _Football3DOnboardingState extends State<Football3DOnboarding>
               
               // Navigation button
               _buildNavigationButton(),
+
+              // Inside the Stack children:
+
             ],
           );
         },

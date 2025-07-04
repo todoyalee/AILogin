@@ -96,51 +96,104 @@ class _StandingsScreenState extends State<StandingsScreen> {
 SliverToBoxAdapter(
   child: Padding(
     padding: const EdgeInsets.all(16.0),
-    child: ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.yellow.shade700,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+    child: 
+    TweenAnimationBuilder(
+  duration: const Duration(milliseconds: 800),
+  tween: Tween<double>(begin: 1.0, end: 0.95),
+  curve: Curves.easeInOut,
+  builder: (context, scale, child) {
+    return Transform.scale(
+      scale: scale,
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            colors: [Colors.deepOrange, Colors.amberAccent],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.3),
+              blurRadius: 8,
+              spreadRadius: 2,
+            )
+          ],
         ),
-      ),
-      onPressed: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => TeamOfWeekScreen(
-              tournamentId: widget.tournamentId,
-              seasonId: widget.seasonId,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(50),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TeamOfWeekScreen(
+                    tournamentId: widget.tournamentId,
+                    seasonId: widget.seasonId,
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Icon(
+                Icons.sports_soccer, // Football-specific icon
+                size: 30,
+                color: Colors.white,
+              ),
             ),
           ),
-        );
-      },
-      child: ShaderMask(
-  shaderCallback: (bounds) => LinearGradient(
-    colors: [Colors.deepOrange, Colors.amberAccent],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
-  child: const Text(
-    'View Previous Rounds',
-    style: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      color: Colors.black87, // Dark text on yellow background
-      letterSpacing: 1.5,
-      shadows: [
-        Shadow(
-          offset: Offset(0, 1),
-          blurRadius: 2,
-          color: Colors.black26,
         ),
-      ],
-    ),
-  ),
-),
+      ),
+    );
+  },
+)
+//     ElevatedButton(
+//       style: ElevatedButton.styleFrom(
+//         backgroundColor: Colors.yellow.shade700,
+//         padding: const EdgeInsets.symmetric(vertical: 16),
+//         shape: RoundedRectangleBorder(
+//           borderRadius: BorderRadius.circular(12),
+//         ),
+//       ),
+//       onPressed: () {
+//         Navigator.push(
+//           context,
+//           MaterialPageRoute(
+//             builder: (context) => TeamOfWeekScreen(
+//               tournamentId: widget.tournamentId,
+//               seasonId: widget.seasonId,
+//             ),
+//           ),
+//         );
+//       },
+//       child: ShaderMask(
+//   shaderCallback: (bounds) => LinearGradient(
+//     colors: [Colors.deepOrange, Colors.amberAccent],
+//     begin: Alignment.topLeft,
+//     end: Alignment.bottomRight,
+//   ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
+//   child: const Text(
+//     'View Previous Rounds',
+//     style: TextStyle(
+//       fontSize: 20,
+//       fontWeight: FontWeight.bold,
+//       color: Colors.black87, // Dark text on yellow background
+//       letterSpacing: 1.5,
+//       shadows: [
+//         Shadow(
+//           offset: Offset(0, 1),
+//           blurRadius: 2,
+//           color: Colors.black26,
+//         ),
+//       ],
+//     ),
+//   ),
+// ),
 
 
-    ),
+//     ),
   ),
 ),
 
@@ -149,62 +202,59 @@ SliverToBoxAdapter(
 SliverToBoxAdapter(
   child: Padding(
     padding: const EdgeInsets.all(16.0),
-    child: ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.yellow.shade700,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-      onPressed: () {
-        Navigator.push(
-  context,
-  PageRouteBuilder(
-    transitionDuration: const Duration(milliseconds: 500),
-    reverseTransitionDuration: const Duration(milliseconds: 500),
-    pageBuilder: (_, animation, secondaryAnimation) => FixturesScreen(
-      tournamentId: widget.tournamentId,
-      seasonId: widget.seasonId,
-    ),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return Stack(
-        children: [
-          FadeTransition(
-            opacity: animation,
-            child: child,
+    child: 
+     TweenAnimationBuilder(
+  duration: const Duration(milliseconds: 800),
+  tween: Tween<double>(begin: 1.0, end: 0.95),
+  curve: Curves.easeInOut,
+  builder: (context, scale, child) {
+    return Transform.scale(
+      scale: scale,
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            colors: [Colors.deepOrange, Colors.amberAccent],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          if (animation.value < 1.0)
-            Container(
-              color: Colors.black.withOpacity(0.6),
-              child: const Center(
-                child: FootballLoader(size: 50),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.3),
+              blurRadius: 8,
+              spreadRadius: 2,
+            )
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(50),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => FixturesScreen(
+                    tournamentId: widget.tournamentId,
+                    seasonId: widget.seasonId,
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Icon(
+                Icons.sports_soccer, // Football-specific icon
+                size: 30,
+                color: Colors.white,
               ),
             ),
-        ],
-      );
-    },
-  ),
-);
-
-      },
-      child: const Text(
-    'View Bottom revious Rounds',
-    style: TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      color: Colors.black87, // Dark text on yellow background
-      letterSpacing: 1.5,
-      shadows: [
-        Shadow(
-          offset: Offset(0, 1),
-          blurRadius: 2,
-          color: Colors.black26,
+          ),
         ),
-      ],
-    ),
-  ),
-),
+      ),
+    );
+  },
+)
     
   ),
 ),   

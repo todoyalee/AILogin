@@ -46,7 +46,7 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
 
   final List<Map<String, dynamic>> _onboardingData = [
     {
-      "title": "EXPERIENCE FOOTBALL IN AR",
+      "title": "EXPERIENCEeee FOOTBALL IN AR",
       "subtitle": "Bring the stadium to your living room ",
       "color": Color(0xFF1A237E),
     },

@@ -63,6 +63,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       autofocus: true,
                       // style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
+                        
                         hintText: 'Search competitions...',
 hintStyle: TextStyle(
       fontSize: 12,
@@ -77,7 +78,8 @@ hintStyle: TextStyle(
         ),
       ],
     ),
-    filled: true,                        border: InputBorder.none,
+    filled: true,   
+    fillColor: Colors.transparent,                     border: InputBorder.none,
                       ),
                     )
                   : const Text('Football Competitions',style: TextStyle(

@@ -99,7 +99,13 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
       vsync: this,
       duration: const Duration(seconds: 30),
     )..repeat();
-    
+    _pageController.addListener(() {
+    if (_pageController.page?.round() == _currentPage) {
+      _startAnimations();
+    }
+  });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startAnimations());
+
     // Create ball animations
     _ballRotation = Tween(begin: 0.0, end: 2 * pi).animate(_ballController);
     _ballPosition = TweenSequence<Offset>([
@@ -144,6 +150,13 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
     }
   }
 
+void _startAnimations() {
+  _fieldController.forward();
+  _ballController.repeat();
+  _playerController.repeat();
+  _pointController.repeat();
+  _neuronController.repeat();
+}
   @override
   void dispose() {
     _pageController.dispose();
@@ -159,7 +172,19 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
     _previousScale = _scale;
     _previousOffset = details.focalPoint;
   }
-
+void _skipOnboarding() {
+  // Stop all animations to prevent memory leaks
+  _fieldController.stop();
+  _ballController.stop();
+  _playerController.stop();
+  _pointController.stop();
+  _neuronController.stop();
+  
+  Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(builder: (context) => const LoginScreen()),
+  );
+}
   void _onScaleUpdate(ScaleUpdateDetails details) {
     setState(() {
       _scale = (_previousScale * details.scale).clamp(0.8, 3.0);
@@ -178,6 +203,24 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
     return Scaffold(
       body: Stack(
         children: [
+
+          // Add this inside the Stack children (position it early in the list for proper layering)
+Positioned(
+  top: MediaQuery.of(context).padding.top + 20,
+  right: 20,
+  child: TextButton(
+    onPressed: _skipOnboarding,
+    child: const Text(
+      "SKIP",
+      style: TextStyle(
+        color: Colors.white70,
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 1.1,
+      ),
+    ),
+  ),
+),
           // NEURON BACKGROUND
           AnimatedBuilder(
             animation: _neuronController,
@@ -332,6 +375,12 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
                 _currentPage = page;
                 _scale = 1.0;
                 _offset = Offset.zero;
+                 _fieldController.reset();
+  _ballController.reset();
+  _playerController.reset();
+  _pointController.reset();
+  _neuronController.reset();
+  _startAnimations();
               });
             },
             children: _onboardingData.map((data) {
@@ -361,7 +410,7 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
                     color: _currentPage == index 
                       ? Colors.greenAccent 
                       : Colors.white.withOpacity(0.4),
-                  ),
+                  ),  
                 );
               }),
             ),
@@ -382,7 +431,7 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C853),
+                    backgroundColor: Colors.grey.shade800,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -400,11 +449,36 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
                   ),
                 ),
               ),
+         
             ),
-        ],
-      ),
-    );
-  }
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 20,
+          right: 20,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.5),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white70, width: 1),
+            ),
+            child: TextButton(
+              onPressed: _skipOnboarding,
+              child: const Text(
+                "SKIP",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18, // Increased font size
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
   Widget _buildOnboardingPage(String title, String subtitle, Color color) {
     return Container(

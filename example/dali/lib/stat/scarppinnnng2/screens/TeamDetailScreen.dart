@@ -305,7 +305,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen>
                   crossAxisCount: 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: 1.3,
+                  childAspectRatio: 1.7,
                 ),
                 itemCount: players.length,
                 itemBuilder: (context, index) {
@@ -359,122 +359,129 @@ Widget _buildPlayerCard(Player player) {
   final age = DateTime.now().difference(player.dateOfBirth).inDays ~/ 365;
   final countryFlag = _getCountryFlagEmoji(player.country.name);
 
-  return Card(
-    elevation: 3,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    margin: const EdgeInsets.symmetric(vertical: 4),
-    child: InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => PlayerDetailScreen(playerId: player.id),
-        ),
-      ),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Position indicator
-            Container(
-              width: 12,
-              height: 2,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Colors.yellow[700]!, Colors.yellow[900]!],
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  player.positionAbbreviation,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ),
-            
-            // Player info - Tight layout
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: 20,),
-                  Text(
-                    player.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                    maxLines: 1 ,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      // Country flag emoji
-                      Text(
-                        countryFlag,
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        player.country.name,
-                        style: TextStyle(
-                          color: Colors.grey[700],
-                          fontSize: 12,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(Icons.cake, size: 12, color: Colors.yellow[700]),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$age',
-                        style: TextStyle(
-                          color: Colors.grey[700],
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            
-            // Jersey number
-            if (player.shirtNumber > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.yellow[50],
-                ),
-                child: Center(
-                  child: Text(
-                    '${player.shirtNumber}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.yellow[800],
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+  return 
+ Card(
+  elevation: 3,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  margin: const EdgeInsets.symmetric(vertical: 6),
+  child: InkWell(
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PlayerDetailScreen(playerId: player.id),
       ),
     ),
-  );
+    borderRadius: BorderRadius.circular(12),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          // Position badge - more prominent
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.yellow[700]!, Colors.yellow[900]!],
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Center(
+              child: Text(
+                player.positionAbbreviation,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+          
+          const SizedBox(width: 12),
+          
+          // Player info - denser layout
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  player.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                
+                const SizedBox(height: 4),
+                
+                Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // Country info
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(countryFlag, style: const TextStyle(fontSize: 16)),
+                        const SizedBox(width: 4),
+                        Text(
+                          player.country.name,
+                          style: TextStyle(
+                            color: Colors.grey[700],
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    
+                    // Age with icon
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.cake_outlined, size: 16, color: Colors.yellow[700]),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$age years',
+                          style: TextStyle(
+                            color: Colors.grey[700],
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          
+          // Jersey number - more integrated design
+          if (player.shirtNumber > 0) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.yellow[50],
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.yellow[200]!),
+              ),
+              child: Text(
+                '${player.shirtNumber}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.yellow[900],
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  ),
+);
 }
 
 String _getCountryFlagEmoji(String countryName) {
@@ -563,7 +570,7 @@ Widget _buildStatisticsTab() {
                 ),
                 child: Center(
                   child: Lottie.asset(
-                    'assets/images/t.json',
+                    'images/t.json',
                     width: 100,
                     height: 100,
                   ),

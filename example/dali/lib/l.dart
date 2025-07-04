@@ -1,10 +1,8 @@
+import 'package:dali/design_course/home_design_course.dart';
 import 'package:dali/f.dart';
 import 'package:dali/s.dart';
 import 'package:flutter/material.dart';
-import 'package:dali/design_course/home_design_course.dart';
-
 import 'package:animated_text_kit/animated_text_kit.dart';
-
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -13,8 +11,7 @@ class LoginScreen extends StatefulWidget {
   _LoginScreenState createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen>    with TickerProviderStateMixin { // ✅ Supports multiple controllers
-
+class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _headerTextAnimation;
   late Animation<double> _formAnimation;
@@ -22,47 +19,48 @@ class _LoginScreenState extends State<LoginScreen>    with TickerProviderStateMi
   late Animation<Color?> _bgColorAnimation;
   bool _isPasswordVisible = false;
 
-  final TextEditingController _emailController = TextEditingController();
   late AnimationController _ballController;
-late Animation<double> _bounceAnimation;
-late Animation<double> _spinAnimation;
+  late Animation<double> _bounceAnimation;
+  late Animation<double> _spinAnimation;
 
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
 
-     _ballController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2000),
-  )..repeat(reverse: true);
-  
-    
+    _ballController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     );
-    _bounceAnimation = Tween<double>(begin: 0, end: -30).animate(
-    CurvedAnimation(
-      parent: _ballController,
-      curve: Curves.easeInOut,
-    ),
-  );
-  
-  // Spinning effect (rotates the ball)
-  _spinAnimation = Tween<double>(begin: 0, end: 2).animate(
-    CurvedAnimation(
-      parent: _ballController,
-      curve: Curves.linear,
-    ),
-  );
 
+    _bounceAnimation = Tween<double>(begin: 0, end: -30).animate(
+      CurvedAnimation(
+        parent: _ballController,
+        curve: Curves.easeInOut,
+      ),
+    );
+
+    _spinAnimation = Tween<double>(begin: 0, end: 2).animate(
+      CurvedAnimation(
+        parent: _ballController,
+        curve: Curves.linear,
+      ),
+    );
 
     _bgColorAnimation = ColorTween(
-      begin: Color(0xFF121212), // Stadium night
-      end: Color(0xFF1E5631)    // Grass green
-    ).animate(_controller);
+      begin: const Color(0xFF121212),
+      end: const Color(0xFF1A1A1A),
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.5, curve: Curves.easeInOut),
+    ));
 
     _headerTextAnimation = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
@@ -77,6 +75,7 @@ late Animation<double> _spinAnimation;
         curve: const Interval(0.2, 0.7, curve: Curves.easeOut),
       ),
     );
+    
 
     _buttonAnimation = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(
@@ -91,9 +90,9 @@ late Animation<double> _spinAnimation;
   @override
   void dispose() {
     _controller.dispose();
+    _ballController.dispose();
     super.dispose();
   }
-
   void _login() {
     if (_emailController.text == 'dali@gmail.com' && 
         _passwordController.text == 'dali') {
@@ -142,32 +141,28 @@ late Animation<double> _spinAnimation;
           backgroundColor: _bgColorAnimation.value,
           body: Stack(
             children: [
-              // Stadium background elements
+              // Updated background with onboarding style
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _PitchLinesPainter(
-                    animationValue: _controller.value,
-                  ),
-                ),
-              ),
-              
-              // Subtle team color overlay
-              Positioned(
-                bottom: 0,
                 child: Container(
-                  height: 100,
-                  width: MediaQuery.of(context).size.width,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
+                    gradient: RadialGradient(
+                      center: Alignment.center,
+                      radius: 1.5,
                       colors: [
-                        // Color(0xFF0055A4).withOpacity(0.4),
-                        // Color(0xFFDA291C).withOpacity(0.4),
+                        Colors.grey.shade900,
+                        Colors.black,
                       ],
+                      stops: const [0.1, 1.0],
+                    ),
+                  ),
+                  child: CustomPaint(
+                    painter: _LoginPitchPainter(
+                      animationValue: _controller.value,
                     ),
                   ),
                 ),
               ),
-
+              
               SingleChildScrollView(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -181,68 +176,63 @@ late Animation<double> _spinAnimation;
                         child: Column(
                           children: [
                             AnimatedBuilder(
-  animation: _ballController,
-  builder: (context, child) {
-    return Transform.translate(
-      offset: Offset(0, _bounceAnimation.value),
-      child: Transform.rotate(
-        angle: _spinAnimation.value * 3.14, // 3.14 radians = 180 degrees
-        child: Icon(
-          Icons.sports_soccer,
-          size: 60,
-          color: Colors.white,
-        ),
-      ),
-    );
-  },
-),
-                            SizedBox(height: 16),
+                              animation: _ballController,
+                              builder: (context, child) {
+                                return Transform.translate(
+                                  offset: Offset(0, _bounceAnimation.value),
+                                  child: Transform.rotate(
+                                    angle: _spinAnimation.value * 3.14,
+                                    child: const Icon(
+                                      Icons.sports_soccer,
+                                      size: 60,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 16),
                             DefaultTextStyle(
-  style: const TextStyle(
-    fontSize: 24.0,
-    fontWeight: FontWeight.bold,
-    color: Colors.white,
-    letterSpacing: 1.5,
-    shadows: [
-      Shadow(
-        blurRadius: 6.0,
-        color: Colors.black54,
-        offset: Offset(2, 2),
-      ),
-    ],
-  ),
-  child: AnimatedTextKit(
-                            repeatForever: true,
-                            animatedTexts: [
-                              TypewriterAnimatedText("Wlcome back ⚽",textStyle: TextStyle(color: Colors.white)),
-                              TypewriterAnimatedText("Train like a champion 🏆",textStyle: TextStyle(color: Colors.white)),
-                              TypewriterAnimatedText("Match day starts now! 🔥",textStyle: TextStyle(color: Colors.white)),
-                            ],
-                          ),
-                    ),
-                            SizedBox(height: 8),
-                            // Text(
-                            //   'Sign in to continue your analysis',
-                            //   style: TextStyle(
-                            //     fontSize: 16,
-                            //     color: Colors.white.withOpacity(0.8),
-                            //   ),
-                            // ),
+                              style: const TextStyle(
+                                fontSize: 24.0,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                letterSpacing: 1.5,
+                                shadows: [
+                                  Shadow(
+                                    blurRadius: 6.0,
+                                    color: Colors.black54,
+                                    offset: Offset(2, 2),
+                                  ),
+                                ],
+                              ),
+                              child: AnimatedTextKit(
+                                repeatForever: true,
+                                animatedTexts: [
+                                  TypewriterAnimatedText("Welcome back ⚽", 
+                                      textStyle: const TextStyle(color: Colors.white)),
+                                  TypewriterAnimatedText("Train like a champion 🏆", 
+                                      textStyle: const TextStyle(color: Colors.white)),
+                                  TypewriterAnimatedText("Match day starts now! 🔥", 
+                                      textStyle: const TextStyle(color: Colors.white)),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      SizedBox(height: 40),
+                      const SizedBox(height: 40),
 
                       // Login Form
                       FadeTransition(
                         opacity: _formAnimation,
                         child: SlideTransition(
                           position: Tween<Offset>(
-                            begin: Offset(0, 0.5),
+                            begin: const Offset(0, 0.5),
                             end: Offset.zero,
                           ).animate(CurvedAnimation(
                             parent: _controller,
-                            curve: Interval(0.2, 0.7, curve: Curves.easeOut),
+                            curve: const Interval(0.2, 0.7, curve: Curves.easeOut),
                           )),
                           child: _buildLoginForm(),
                         ),
@@ -264,35 +254,35 @@ late Animation<double> _spinAnimation;
       borderRadius: BorderRadius.circular(16),
       color: Colors.white.withOpacity(0.9),
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Column(
           children: [
             TextField(
               controller: _emailController,
               decoration: InputDecoration(
                 labelText: 'Email',
-                prefixIcon: Icon(Icons.email, color: Color(0xFF2E8B57)),
+                prefixIcon: const Icon(Icons.email, color: Color(0xFF2E8B57)),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.grey),
+                  borderSide: const BorderSide(color: Colors.grey),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF2E8B57), width: 2),
+                  borderSide: const BorderSide(color: Color(0xFF2E8B57), width: 2),
                 ),
               ),
               keyboardType: TextInputType.emailAddress,
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             TextField(
               controller: _passwordController,
               obscureText: !_isPasswordVisible,
               decoration: InputDecoration(
                 labelText: 'Password',
-                prefixIcon: Icon(Icons.lock, color: Color(0xFF2E8B57)),
+                prefixIcon: const Icon(Icons.lock, color: Color(0xFF2E8B57)),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
-                    color: Color(0xFF2E8B57),
+                    color: const Color(0xFF2E8B57),
                   ),
                   onPressed: () {
                     setState(() => _isPasswordVisible = !_isPasswordVisible);
@@ -300,42 +290,39 @@ late Animation<double> _spinAnimation;
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.grey),
+                  borderSide: const BorderSide(color: Colors.grey),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF2E8B57), width: 2),
+                  borderSide: const BorderSide(color: Color(0xFF2E8B57), width: 2),
                 ),
               ),
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => ForgotPasswordScreen()),
-                  );
+                    MaterialPageRoute(builder: (context) => ForgotPasswordScreen());
                 },
-                child: Text(
+                child: const Text(
                   'Forgot Password?',
                   style: TextStyle(color: Color(0xFF2E8B57)),
                 ),
               ),
             ),
-            SizedBox(height: 24),
+            const SizedBox(height: 24),
             FadeTransition(
               opacity: _buttonAnimation,
               child: ElevatedButton(
                 onPressed: _login,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Color(0xFFFFD700), // Yellow like referee card
+                  backgroundColor: const Color(0xFFFFD700),
                   foregroundColor: Colors.black,
-                  shape: StadiumBorder(),
-                  padding: EdgeInsets.symmetric(vertical: 16, horizontal: 32),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
                   elevation: 4,
                 ),
-                child: Text(
+                child: const Text(
                   'SIGN IN',
                   style: TextStyle(
                     fontSize: 18,
@@ -345,23 +332,20 @@ late Animation<double> _spinAnimation;
                 ),
               ),
             ),
-            SizedBox(height: 24),
+            const SizedBox(height: 24),
             TextButton(
               onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => SignUpScreen()),
-                );
+                  MaterialPageRoute(builder: (context) => SignUpScreen());
               },
               child: RichText(
-                text: TextSpan(
+                text: const TextSpan(
                   text: "Don't have an account? ",
                   style: TextStyle(color: Colors.black54),
                   children: [
                     TextSpan(
                       text: 'Sign Up',
                       style: TextStyle(
-                        color: Color(0xFF0055A4), // Team blue
+                        color: Color(0xFF0055A4),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -376,10 +360,10 @@ late Animation<double> _spinAnimation;
   }
 }
 
-class _PitchLinesPainter extends CustomPainter {
+class _LoginPitchPainter extends CustomPainter {
   final double animationValue;
 
-  _PitchLinesPainter({required this.animationValue});
+  _LoginPitchPainter({required this.animationValue});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -387,30 +371,58 @@ class _PitchLinesPainter extends CustomPainter {
       ..color = Colors.white.withOpacity(0.1 * animationValue)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
-
-    // Draw penalty area
-    final penaltyArea = Path()
-      ..addRect(Rect.fromPoints(
-        Offset(size.width * 0.2, size.height * 0.7),
-        Offset(size.width * 0.8, size.height * 0.9),
-      ));
     
     // Draw center circle
     canvas.drawCircle(
-      Offset(size.width/2, size.height/2),
-      60 * animationValue,
+      Offset(size.width / 2, size.height / 2),
+      80 * animationValue,
       paint,
     );
-
-    // Draw halfway line
+    
+    // Draw center line
     canvas.drawLine(
-      Offset(size.width/2, 0),
-      Offset(size.width/2, size.height),
+      Offset(size.width / 2, size.height * 0.2),
+      Offset(size.width / 2, size.height * 0.8),
       paint,
     );
-
-    // Draw penalty area
-    canvas.drawPath(penaltyArea, paint);
+    
+    // Draw penalty areas
+    final penaltyWidth = size.width * 0.25;
+    final penaltyHeight = size.height * 0.3;
+    final penaltyTop = (size.height - penaltyHeight) / 2;
+    
+    // Left penalty area
+    canvas.drawRect(
+      Rect.fromLTWH(0, penaltyTop, penaltyWidth, penaltyHeight),
+      paint,
+    );
+    
+    // Right penalty area
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - penaltyWidth, penaltyTop, penaltyWidth, penaltyHeight),
+      paint,
+    );
+    
+    // Draw subtle grid pattern instead of grass
+    final gridPaint = Paint()
+      ..color = Colors.white.withOpacity(0.03 * animationValue)
+      ..style = PaintingStyle.stroke;
+    
+    final gridSize = 30.0;
+    for (double x = 0; x < size.width; x += gridSize) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        gridPaint,
+      );
+    }
+    for (double y = 0; y < size.height; y += gridSize) {
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        gridPaint,
+      );
+    }
   }
 
   @override

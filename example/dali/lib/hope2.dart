@@ -359,7 +359,7 @@ class _ARFootballOnboardingState extends State<ARFootballOnboarding>
             MaterialPageRoute(builder: (_) => const LoginScreen()));
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C853),
+                    backgroundColor: Colors.grey.shade800,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
                     shape: RoundedRectangleBorder(

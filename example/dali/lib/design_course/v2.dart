@@ -33,7 +33,7 @@ class _FootballFeatureSelectionState extends State<FootballFeatureSelection>
       icon: Icons.people,
       color: Colors.green,
       teamColor: Colors.green[700]!,
-      position: "Scout",
+      position: "Scoutaa",
     ),
     FootballFeature(
       title: "Training Drills",
@@ -72,7 +72,7 @@ class _FootballFeatureSelectionState extends State<FootballFeatureSelection>
   @override
   void initState() {
     super.initState();
-    timeDilation = 1.5; // Slow down animations
+    timeDilation =3.5; // Slow down animations
     
     _controller = AnimationController(
       vsync: this,
@@ -619,7 +619,7 @@ class TacticsBoardPopup extends StatelessWidget {
                       ),
                       const SizedBox(width: 20),
                       _TacticsButton(
-                        text: "ACTIVATE",
+                         text: "ACTIVATE",
                         icon: Icons.play_arrow,
                         onPressed: () {},
                         color: Colors.green,

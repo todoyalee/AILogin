@@ -821,48 +821,56 @@ Navigator.push(
 void _navigateToStats(BuildContext context) {
   Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (context) => FootballMatchDetailScreen(
-        homeTeam: 'Barcelona',
-        awayTeam: 'Real Madrid',
-      ),
-    ),
+    // MaterialPageRoute(
+    //   builder: (context) => FootballMatchDetailScreen(
+    //     homeTeam: 'Barcelona',
+    //     awayTeam: 'Real Madrid',
+    //   ),
+    // ),
+                                  MaterialPageRoute(builder: (context) => CategoriesScreen()),
+
   );
 }
 
 void _navigateToLineups(BuildContext context) {
   Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (context) => FootballMatchDetailScreen(
-        homeTeam: 'Liverpool',
-        awayTeam: 'Man City',
-      ),
-    ),
+    // MaterialPageRoute(
+    //   builder: (context) => FootballMatchDetailScreen(
+    //     homeTeam: 'Liverpool',
+    //     awayTeam: 'Man City',
+    //   ),
+    // ),
+                                  MaterialPageRoute(builder: (context) => CategoriesScreen()),
+
   );
 }
 
 void _navigateToTournaments(BuildContext context) {
   Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (context) => FootballMatchDetailScreen(
-        homeTeam: 'Bayern',
-        awayTeam: 'Dortmund',
-      ),
-    ),
+    // MaterialPageRoute(
+    //   builder: (context) => FootballMatchDetailScreen(
+    //     homeTeam: 'Bayern',
+    //     awayTeam: 'Dortmund',
+    //   ),
+    // ),
+                                  MaterialPageRoute(builder: (context) => CategoriesScreen()),
+
   );
 }
 
 void _navigateToH2H(BuildContext context) {
   Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (context) => FootballMatchDetailScreen(
-        homeTeam: 'PSG',
-        awayTeam: 'Marseille',
-      ),
-    ),
+    // MaterialPageRoute(
+    //   builder: (context) => FootballMatchDetailScreen(
+    //     homeTeam: 'PSG',
+    //     awayTeam: 'Marseille',
+    //   ),
+    // ),
+                                  MaterialPageRoute(builder: (context) => CategoriesScreen()),
+
   );
 }
 

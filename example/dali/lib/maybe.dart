@@ -156,7 +156,7 @@ Navigator.pushReplacement(
             MaterialPageRoute(builder: (_) => const LoginScreen()),
           );                  },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C853),
+                    backgroundColor: Colors.grey,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
                     shape: RoundedRectangleBorder(

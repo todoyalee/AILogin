@@ -79,6 +79,8 @@
     ios: true
     image_path: "assets/images/aita.png"
     adaptive_icon_foreground: "assets/images/aita.png"
+    adaptive_icon_background: "transparent"  # This tells the generator no background color
+
 
 
   # For information on the generic Dart part of this file, see the
@@ -112,6 +114,14 @@
       - assets/images/aita.png
       - assets/images/player.json
       - assets/images/ball2.png
+      - assets/images/t.json
+
 
       - assets/images/pp.json
+      - assets/images/one.jpg
+      - assets/images/playerr.json
+      - assets/images/p2.json
+
+
+
       - assets/images/football.json
