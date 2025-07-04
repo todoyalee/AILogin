@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:vector_math/vector_math_64.dart' as math;
 import 'package:dali/l.dart';
+import 'package:dali/ooooooone.dart';
 
 class FootballFeatureSelection extends StatefulWidget {
   const FootballFeatureSelection({Key? key}) : super(key: key);
@@ -72,7 +73,7 @@ class _FootballFeatureSelectionState extends State<FootballFeatureSelection>
   @override
   void initState() {
     super.initState();
-    timeDilation =3.5; // Slow down animations
+    timeDilation =2; // Slow down animations
     
     _controller = AnimationController(
       vsync: this,
@@ -224,7 +225,7 @@ class _FootballFeatureSelectionState extends State<FootballFeatureSelection>
             
             // 4-3-3 formation positions
             final positions = [
-              Offset(width * 0.5, height * 0.7), // GK
+              Offset(width * 0.5, height * 0.8), // GK
               Offset(width * 0.2, height * 0.6), // LB
               Offset(width * 0.4, height * 0.6), // CB1
               Offset(width * 0.6, height * 0.6), // CB2
@@ -341,10 +342,13 @@ class _FootballFeatureCardState extends State<FootballFeatureCard>
   late Animation<double> _hoverAnimation;
   late AnimationController _hoverController;
   bool _isHovered = false;
+  late AnimationController _ballController;
+late Animation<double> _ballAnimation;
 
   @override
   void initState() {
     super.initState();
+    
     
     // Card entrance animation - players running onto the field
     _cardAnimation = CurvedAnimation(
@@ -355,21 +359,25 @@ class _FootballFeatureCardState extends State<FootballFeatureCard>
     // Hover animation - player jumping
     _hoverController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 200),
     );
     
-    _hoverAnimation = Tween<double>(begin: 0, end: 1).animate(
+    _hoverAnimation = Tween<double>(begin: 0, end: 2).animate(
       CurvedAnimation(
         parent: _hoverController,
         curve: Curves.easeInOut,
       ),
     );
+
+    
   }
 
   @override
   void dispose() {
     _hoverController.dispose();
     super.dispose();
+    _ballController.dispose();
+  super.dispose();  
   }
 
   void _onCardHover(bool isHovered) {

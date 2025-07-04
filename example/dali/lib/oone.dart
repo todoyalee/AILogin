@@ -16,6 +16,19 @@
 // import 'package:share_plus/share_plus.dart';   
 // import 'package:file_picker/file_picker.dart';
 import 'dart:async';
+import 'dart:ui' as ui;
+import 'dart:io';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path/path.dart' as p;
+import 'dart:math' as math;
+import 'dart:async';
 import 'package:path/path.dart' as p;
 import 'dart:ui' as ui;
 import 'dart:io';
@@ -231,20 +244,121 @@ class _MVEState extends State<MVE> {
     }
 
     final fileName = p.basename(_videoPath!);
-    final outputPath = '${downloadsDir.path}/downloaded_$fileName';
-    final sourceFile = File(_videoPath!);
-    await sourceFile.copy(outputPath);
+    final outputPath = '${downloadsDir.path}/modified_$fileName';
+    final tempDir = await getTemporaryDirectory();
+    final videoDuration = _controller!.value.duration.inSeconds.toDouble();
 
-    if (await File(outputPath).exists()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('✅ Video downloaded to: $outputPath')),
-      );
+    // Collect all time points for modifications
+    final timePoints = <double>{};
+    for (final player in players) {
+      timePoints.add(player.startTime);
+      timePoints.add(player.endTime);
+    }
+    for (final drawing in drawings) {
+      timePoints.add(drawing.startTime);
+      timePoints.add(drawing.endTime);
+    }
+    for (final arrow in arrows) {
+      timePoints.add(arrow.startTime);
+      timePoints.add(arrow.endTime);
+    }
+
+    // Sort time points and ensure they are within video duration
+    final sortedTimes = timePoints.where((t) => t >= 0 && t <= videoDuration).toList()..sort();
+    if (sortedTimes.isEmpty) {
+      // No modifications, copy the original video
+      await File(_videoPath!).copy(outputPath);
+      if (await File(outputPath).exists()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✅ Video downloaded to: $outputPath')),
+        );
+      } else {
+        throw Exception('Output video file not found at: $outputPath');
+      }
+      return;
+    }
+
+    // Generate overlay images for each time interval
+    final overlayFiles = <String>[];
+    final filterComplex = StringBuffer();
+    final videoSize = Size(_controller!.value.size.width, _controller!.value.size.height);
+
+    for (int i = 0; i < sortedTimes.length; i++) {
+      final startTime = sortedTimes[i];
+      final endTime = i < sortedTimes.length - 1 ? sortedTimes[i + 1] : videoDuration;
+
+      // Collect active elements for this time interval
+      final elements = [
+        ...drawings.where((d) => d.startTime <= startTime && d.endTime >= startTime).map((d) => {'type': 'drawing', 'drawing': d}),
+        ...players.where((p) => p.startTime <= startTime && p.endTime >= startTime).map((p) => {'type': 'player', 'player': p}),
+        ...arrows.where((a) => a.startTime <= startTime && a.endTime >= startTime).map((a) => {'type': 'arrow', 'arrow': a}),
+      ];
+
+      if (elements.isEmpty) continue;
+
+      // Generate overlay image for this interval
+      final overlayPath = '${tempDir.path}/overlay_${i}_${DateTime.now().millisecondsSinceEpoch}.png';
+      final overlayBytes = await _createCombinedOverlay(elements, videoSize);
+      await File(overlayPath).writeAsBytes(overlayBytes);
+      overlayFiles.add(overlayPath);
+
+      // Add to filter complex
+      filterComplex.write('[0:v][${i + 1}:v]overlay=0:0:enable=\'between(t,$startTime,$endTime)\'[v${i + 1}];');
+    }
+
+    // FFmpeg command to apply time-based overlays
+    final command = [
+      '-y', // Overwrite output file if it exists
+      '-i', _videoPath!, // Input video
+      ...overlayFiles.asMap().entries.expand((entry) => ['-i', entry.value]), // Input overlay images
+      '-filter_complex', filterComplex.isNotEmpty ? '${filterComplex.toString()} [v${overlayFiles.length}]' : '[0:v]',
+      '-map', overlayFiles.isNotEmpty ? '[v${overlayFiles.length}]' : '[0:v]', // Output video stream
+      '-map', '0:a?', // Copy audio stream if present
+      '-c:v', 'libx264', // Video codec
+      '-c:a', 'copy', // Copy audio without re-encoding
+      outputPath, // Output file
+    ];
+
+    // Show loading indicator
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Center(child: CircularProgressIndicator()),
+    );
+print('📽️ FFmpeg Command: ${command.join(' ')}');
+
+    final session = await FFmpegKit.executeWithArguments(command);
+    final logs = await session.getAllLogsAsString();
+print('🔍 FFmpeg Logs:\n$logs');
+
+  
+
+    final returnCode = await session.getReturnCode();
+
+    // Clean up temporary overlay files
+    for (final overlayPath in overlayFiles) {
+      await File(overlayPath).delete();
+    }
+
+    // Close loading dialog
+    Navigator.pop(context);
+
+    if (returnCode != null && ReturnCode.isSuccess(returnCode)) {
+      if (await File(outputPath).exists()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✅ Modified video downloaded to: $outputPath')),
+        );
+      } else {
+        throw Exception('Output video file not found at: $outputPath');
+      }
     } else {
-      throw Exception('Output video file not found at: $outputPath');
+      final logs = await session.getAllLogsAsString();
+      throw Exception('FFmpeg failed: ${logs ?? "Unknown error"}');
     }
   } catch (e) {
+    Navigator.pop(context); // Ensure dialog is closed on error
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ Failed to download video: ${e.toString()}')),
+      SnackBar(content: Text('❌ Failed to download modified video: ${e.toString()}')),
     );
   }
 }
@@ -796,41 +910,98 @@ Future<void> saveVideo() async {
 
     final outputPath = '${downloadsDir.path}/exported_video_${DateTime.now().millisecondsSinceEpoch}.mp4';
     final tempDir = await getTemporaryDirectory();
-    final overlayPath = '${tempDir.path}/overlay_${DateTime.now().millisecondsSinceEpoch}.png';
+    final videoDuration = _controller!.value.duration.inSeconds.toDouble();
 
-    // Generate overlay image
-    final videoSize = Size(
-      _controller!.value.size.width,
-      _controller!.value.size.height,
-    );
-    final elements = [
-      ...drawings.map((d) => {'type': 'drawing', 'drawing': d}),
-      ...players.map((p) => {'type': 'player', 'player': p}),
-      ...arrows.map((a) => {'type': 'arrow', 'arrow': a}),
-    ];
-    final overlayBytes = await _createCombinedOverlay(elements, videoSize);
+    // Collect all time points for modifications
+    final timePoints = <double>{};
+    for (final player in players) {
+      timePoints.add(player.startTime);
+      timePoints.add(player.endTime);
+    }
+    for (final drawing in drawings) {
+      timePoints.add(drawing.startTime);
+      timePoints.add(drawing.endTime);
+    }
+    for (final arrow in arrows) {
+      timePoints.add(arrow.startTime);
+      timePoints.add(arrow.endTime);
+    }
 
-    // Save overlay image
-    await File(overlayPath).writeAsBytes(overlayBytes);
+    // Sort time points and ensure they are within video duration
+    final sortedTimes = timePoints.where((t) => t >= 0 && t <= videoDuration).toList()..sort();
+    if (sortedTimes.isEmpty) {
+      await File(_videoPath!).copy(outputPath);
+      if (await File(outputPath).exists()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('✅ Video saved to: $outputPath')),
+        );
+      } else {
+        throw Exception('Output video file not found at: $outputPath');
+      }
+      return;
+    }
 
-    // FFmpeg command to apply overlay
+    // Generate overlay images for each time interval
+    final overlayFiles = <String>[];
+    final filterComplex = StringBuffer();
+    final videoSize = Size(_controller!.value.size.width, _controller!.value.size.height);
+
+    for (int i = 0; i < sortedTimes.length; i++) {
+      final startTime = sortedTimes[i];
+      final endTime = i < sortedTimes.length - 1 ? sortedTimes[i + 1] : videoDuration;
+
+      final elements = [
+        ...drawings.where((d) => d.startTime <= startTime && d.endTime >= startTime).map((d) => {'type': 'drawing', 'drawing': d}),
+        ...players.where((p) => p.startTime <= startTime && p.endTime >= startTime).map((p) => {'type': 'player', 'player': p}),
+        ...arrows.where((a) => a.startTime <= startTime && a.endTime >= startTime).map((a) => {'type': 'arrow', 'arrow': a}),
+      ];
+
+      if (elements.isEmpty) continue;
+
+      final overlayPath = '${tempDir.path}/overlay_${i}_${DateTime.now().millisecondsSinceEpoch}.png';
+      final overlayBytes = await _createCombinedOverlay(elements, videoSize);
+      await File(overlayPath).writeAsBytes(overlayBytes);
+      overlayFiles.add(overlayPath);
+
+      filterComplex.write('[0:v][${i + 1}:v]overlay=0:0:enable=\'between(t,$startTime,$endTime)\'[v${i + 1}];');
+    }
+
     final command = [
-      '-y', // Overwrite output file if it exists
-      '-i', _videoPath!, // Input video
-      '-i', overlayPath, // Overlay image
-      '-filter_complex', '[0:v][1:v]overlay=0:0:enable=\'between(t,0,${_controller!.value.duration.inSeconds})\'[v]',
-      '-map', '[v]', // Output video stream
-      '-map', '0:a?', // Copy audio stream if present
-      '-c:v', 'libx264', // Video codec
-      '-c:a', 'copy', // Copy audio without re-encoding
-      outputPath, // Output file
+      '-y',
+      '-i', _videoPath!,
+      ...overlayFiles.asMap().entries.expand((entry) => ['-i', entry.value]),
+      '-filter_complex', filterComplex.isNotEmpty ? '${filterComplex.toString()} [v${overlayFiles.length}]' : '[0:v]',
+      '-map', overlayFiles.isNotEmpty ? '[v${overlayFiles.length}]' : '[0:v]',
+      '-map', '0:a?',
+      '-c:v', 'libx264',
+      '-c:a', 'copy',
+      outputPath,
     ];
+
+    // 🔍 PRINT FFmpeg command for debugging
+    print('📽️ FFmpeg Command: ${command.join(' ')}');
+
+    // Show loading indicator
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Center(child: CircularProgressIndicator()),
+    );
 
     final session = await FFmpegKit.executeWithArguments(command);
+
+    // 🔍 PRINT FFmpeg logs
+    final logs = await session.getAllLogsAsString();
+    print('🔍 FFmpeg Logs:\n$logs');
+
     final returnCode = await session.getReturnCode();
 
-    // Clean up temporary overlay file
-    await File(overlayPath).delete();
+    // Clean up
+    for (final overlayPath in overlayFiles) {
+      await File(overlayPath).delete();
+    }
+
+    Navigator.pop(context);
 
     if (returnCode != null && ReturnCode.isSuccess(returnCode)) {
       if (await File(outputPath).exists()) {
@@ -841,15 +1012,16 @@ Future<void> saveVideo() async {
         throw Exception('Output video file not found at: $outputPath');
       }
     } else {
-      final logs = await session.getAllLogsAsString();
-      throw Exception('FFmpeg failed: ${logs ?? "Unknown error"}');
+      throw Exception('FFmpeg failed. See logs above.');
     }
   } catch (e) {
+    Navigator.pop(context); // ensure loading dialog is closed
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('❌ Failed to save video: ${e.toString()}')),
     );
   }
 }
+
 String _generateOverlayFilters() {
   final filters = StringBuffer();
   final videoDuration = _controller!.value.duration.inSeconds;
@@ -909,9 +1081,14 @@ String _generateOverlayFilters() {
           IconButton(icon: Icon(Icons.upload_file), onPressed: pickVideo),
           IconButton(icon: Icon(Icons.clear), onPressed: clearAll),
 IconButton(
+      icon: Icon(Icons.save),
+      onPressed: saveVideo,
+      tooltip: 'Export Video with Overlays',
+    ),
+    IconButton(
       icon: Icon(Icons.download),
       onPressed: () => saveVideoToDownloads(context),
-      tooltip: 'Download Original Video',
+      tooltip: 'Download Modified Video',
     ),
 IconButton(
             icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
