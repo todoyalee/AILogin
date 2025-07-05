@@ -749,49 +749,97 @@ class _TeamLineupScreenState extends State<TeamLineupScreen> with SingleTickerPr
       ),
     );
   }
-
+List<Widget> _buildPlayers(List<Player> players, bool isHomeTeam, Size pitchSize) {
+  final positions = isHomeTeam ? _homePositions : _awayPositions;
+  final formation = isHomeTeam ? _homeFormation : _awayFormation;
+  
+  // Get original alignments
+  final originalAlignments = _formationAlignments[formation] ?? _formationAlignments['4-4-2']!;
+  
+  // For away team: flip Y-coordinates to position on opposite side
+  final alignments = isHomeTeam 
+      ? originalAlignments 
+      : originalAlignments.map((align) => Alignment(align.x, -align.y)).toList();
+  
+  // Convert to List first before using asMap()
+  final playerList = players.take(11).toList();
+  
+  return playerList.asMap().entries.map((entry) {
+    final index = entry.key;
+    final player = entry.value;
+    
+    // Calculate position with flipped Y for away team
+    final position = positions[player.id] ?? 
+        _alignmentToPosition(
+          alignments[index < alignments.length ? index : 0], 
+          pitchSize
+        );
+    
+    if (positions[player.id] == null) {
+      positions[player.id] = position;
+    }
+    
+    return Positioned(
+      left: position.dx - 25,
+      top: position.dy - 25,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          if (!_isDrawingMode) {
+            setState(() {
+              positions[player.id] = Offset(
+                position.dx + details.delta.dx,
+                position.dy + details.delta.dy
+              );
+            });
+          }
+        },
+        child: _buildPlayerCard(player, isHomeTeam, index),
+      ),
+    );
+  }).toList();
+}
   // Build players with formation positions
- List<Widget> _buildPlayers(List<Player> players, bool isHomeTeam, Size pitchSize) {
-    final positions = isHomeTeam ? _homePositions : _awayPositions;
-    final formation = isHomeTeam ? _homeFormation : _awayFormation;
-    final alignments = _formationAlignments[formation] ?? _formationAlignments['4-4-2']!;
+//  List<Widget> _buildPlayers(List<Player> players, bool isHomeTeam, Size pitchSize) {
+//     final positions = isHomeTeam ? _homePositions : _awayPositions;
+//     final formation = isHomeTeam ? _homeFormation : _awayFormation;
+//     final alignments = _formationAlignments[formation] ?? _formationAlignments['4-4-2']!;
     
-    // Only process first 11 players
-    final playersToShow = players.take(11).toList();
+//     // Only process first 11 players
+//     final playersToShow = players.take(11).toList();
     
-    return playersToShow.asMap().entries.map((entry) {
-      final index = entry.key;
-      final player = entry.value;
+//     return playersToShow.asMap().entries.map((entry) {
+//       final index = entry.key;
+//       final player = entry.value;
       
-      // Get or calculate position - ensure index is within bounds
-      final position = positions[player.id] ?? 
-          (index < alignments.length 
-            ? _alignmentToPosition(alignments[index], pitchSize)
-            : Offset(pitchSize.width / 2, pitchSize.height / 2));
+//       // Get or calculate position - ensure index is within bounds
+//       final position = positions[player.id] ?? 
+//           (index < alignments.length 
+//             ? _alignmentToPosition(alignments[index], pitchSize)
+//             : Offset(pitchSize.width / 2, pitchSize.height / 2));
       
-      if (positions[player.id] == null) {
-        positions[player.id] = position;
-      }
+//       if (positions[player.id] == null) {
+//         positions[player.id] = position;
+//       }
       
-      return Positioned(
-        left: position.dx - 25,
-        top: position.dy - 25,
-        child: GestureDetector(
-          onPanUpdate: (details) {
-            if (!_isDrawingMode) {
-              setState(() {
-                positions[player.id] = Offset(
-                  position.dx + details.delta.dx,
-                  position.dy + details.delta.dy
-                );
-              });
-            }
-          },
-          child: _buildPlayerCard(player, isHomeTeam, index),
-        ),
-      );
-    }).toList();
-  }
+//       return Positioned(
+//         left: position.dx - 25,
+//         top: position.dy - 25,
+//         child: GestureDetector(
+//           onPanUpdate: (details) {
+//             if (!_isDrawingMode) {
+//               setState(() {
+//                 positions[player.id] = Offset(
+//                   position.dx + details.delta.dx,
+//                   position.dy + details.delta.dy
+//                 );
+//               });
+//             }
+//           },
+//           child: _buildPlayerCard(player, isHomeTeam, index),
+//         ),
+//       );
+//     }).toList();
+//   }
 
   Widget _buildPlayerCard(Player player, bool isHomeTeam, int positionNumber) {
     return Tooltip(

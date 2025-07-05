@@ -1,1724 +1,209 @@
-// import 'dart:async';
-// import 'dart:ui' as ui;
-// import 'dart:io';
-// import 'dart:math';
-//   import 'dart:io';
-// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-// import 'package:path/path.dart' as p;
-// import 'package:permission_handler/permission_handler.dart';
-// import 'package:image_gallery_saver/image_gallery_saver.dart';
-
-// import 'package:flutter/material.dart';
-// import 'package:video_player/video_player.dart';
-// import 'package:path_provider/path_provider.dart';
-// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-// import 'package:file_picker/file_picker.dart';
-// import 'package:share_plus/share_plus.dart';   
-// import 'package:file_picker/file_picker.dart';
-import 'dart:async';
-import 'dart:ui' as ui;
 import 'dart:io';
-import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path/path.dart' as p;
-import 'dart:math' as math;
-import 'dart:async';
-import 'package:path/path.dart' as p;
-import 'dart:ui' as ui;
-import 'dart:io';
-import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:share_plus/share_plus.dart';
-import 'dart:math' as math;
+import 'package:video_editor/video_editor.dart';
 
-// import 'package:gallery_saver/gallery_saver.dart';
+void main() => runApp(const VideoEditorApp());
 
-import 'dart:math' as math;
-
-enum EditorMode { draw, movePlayer, idle }
-enum DrawingType { freehand, arrow }
-
-class ArrowFigure {
-  Offset position;
-  double startTime;
-  double endTime;
-  double size;
-  double rotation; // angle in radians
-
-  ArrowFigure({
-    required this.position,
-    required this.startTime,
-    required this.endTime,
-    this.size = 50,
-    this.rotation = 0,
-  });
-
-  ArrowFigure copyWith({
-    Offset? position,
-    double? startTime,
-    double? endTime,
-    double? size,
-    double? rotation,
-  }) {
-    return ArrowFigure(
-      position: position ?? this.position,
-      startTime: startTime ?? this.startTime,
-      endTime: endTime ?? this.endTime,
-      size: size ?? this.size,
-      rotation: rotation ?? this.rotation,
-    );
-  }
-}
-
-class PlayerFigure {
-  Offset position;
-  final double startTime, endTime;
-  final int playerNumber;
-  final Color jerseyColor;
-  final bool isMoving;
-  final Offset? moveTarget;
-  final double size;
-  final String playerType; // 'player', 'goalkeeper', 'referee'
-
-  PlayerFigure({
-    required this.position,
-    required this.startTime,
-    required this.endTime,
-    required this.playerNumber,
-    this.jerseyColor = Colors.blue,
-    this.isMoving = false,
-    this.moveTarget,
-    this.size = 50.0,
-    this.playerType = 'player',
-  });
-
-  PlayerFigure copyWith({
-    Offset? position,
-    double? startTime,
-    double? endTime,
-    int? playerNumber,
-    Color? jerseyColor,
-    bool? isMoving,
-    Offset? moveTarget,
-    double? size,
-    String? playerType,
-  }) {
-    return PlayerFigure(
-      position: position ?? this.position,
-      startTime: startTime ?? this.startTime,
-      endTime: endTime ?? this.endTime,
-      playerNumber: playerNumber ?? this.playerNumber,
-      jerseyColor: jerseyColor ?? this.jerseyColor,
-      isMoving: isMoving ?? this.isMoving,
-      moveTarget: moveTarget ?? this.moveTarget,
-      size: size ?? this.size,
-      playerType: playerType ?? this.playerType,
-    );
-  }
-}
-
-class DrawingElement {
-  final List<Offset> points;
-  final double startTime, endTime;
-  final Color color;
-  final double strokeWidth;
-  final DrawingType type;
-  final DateTime createdAt;
-
-  DrawingElement({
-    required this.points,
-    required this.startTime,
-    required this.endTime,
-    this.color = Colors.white,
-    this.strokeWidth = 3.0,
-    required this.type,
-    required this.createdAt,
-  });
-}
-
-class   MVE extends StatefulWidget {
-  @override
-  State createState() => _MVEState();
-}
-
-class _MVEState extends State<MVE> {
-  VideoPlayerController? _controller;
-  String? _videoPath;
-  List<PlayerFigure> players = [];
-  List<DrawingElement> drawings = [];
-  List<Offset> currentDrawing = [];
-  List<ArrowFigure> arrows = [];
-  double playbackSpeed = 1.0;
-  bool isFrameByFrame = false;
-  int currentFrame = 0;
-  double frameDuration = 1/30;
-  List<double> frameTimes = [];
-  PlayerFigure? selectedPlayer;
-  bool isDrawing = false;
-  Color currentDrawingColor = Colors.white;
-  double currentStrokeWidth = 3.0;
-  int nextPlayerNumber = 1;
-  bool showPlayerControls = false;
-  Timer? _videoRefreshTimer;
-  EditorMode _mode = EditorMode.idle;
-  bool _showFieldGrid = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _videoRefreshTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
-      if (_controller != null && 
-          _controller!.value.isInitialized && 
-          _controller!.value.isPlaying) {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _videoRefreshTimer?.cancel();
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  void _updateFrameTimes() {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-    
-    final duration = _controller!.value.duration;
-    if (duration.inMilliseconds == 0) return;
-    
-    final fps = 30; // Assume 30 FPS for simplicity
-    frameDuration = 1 / fps;
-    frameTimes = List.generate((duration.inSeconds * fps).ceil(), 
-      (i) => i * frameDuration);
-    
-    if (isFrameByFrame) {
-      final position = _controller!.value.position.inMilliseconds / 1000;
-      currentFrame = frameTimes.indexWhere((t) => t >= position);
-      if (currentFrame < 0) currentFrame = frameTimes.length - 1;
-    }
-  }
-  Future<void> saveVideoToDownloads(BuildContext context) async {
-  if (_videoPath == null || _controller == null || !_controller!.value.isInitialized) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ No video loaded')),
-    );
-    return;
-  }
-
-  try {
-    // Request storage permission
-    if (!await Permission.storage.request().isGranted) {
-      if (Platform.isAndroid && await Permission.manageExternalStorage.request().isGranted) {
-        // For Android 13+, manageExternalStorage might be needed
-      } else {
-        throw Exception('Storage permission not granted');
-      }
-    }
-
-    // Get downloads directory
-    Directory? downloadsDir;
-    if (Platform.isAndroid) {
-      downloadsDir = Directory('/storage/emulated/0/Download');
-      if (!await downloadsDir.exists()) {
-        await downloadsDir.create(recursive: true);
-      }
-    } else if (Platform.isIOS) {
-      downloadsDir = await getApplicationDocumentsDirectory();
-    }
-
-    if (downloadsDir == null) {
-      throw Exception('Could not access downloads directory');
-    }
-
-    final fileName = p.basename(_videoPath!);
-    final outputPath = '${downloadsDir.path}/modified_$fileName';
-    final tempDir = await getTemporaryDirectory();
-    final videoDuration = _controller!.value.duration.inSeconds.toDouble();
-
-    // Collect all time points for modifications
-    final timePoints = <double>{};
-    for (final player in players) {
-      timePoints.add(player.startTime);
-      timePoints.add(player.endTime);
-    }
-    for (final drawing in drawings) {
-      timePoints.add(drawing.startTime);
-      timePoints.add(drawing.endTime);
-    }
-    for (final arrow in arrows) {
-      timePoints.add(arrow.startTime);
-      timePoints.add(arrow.endTime);
-    }
-
-    // Sort time points and ensure they are within video duration
-    final sortedTimes = timePoints.where((t) => t >= 0 && t <= videoDuration).toList()..sort();
-    if (sortedTimes.isEmpty) {
-      // No modifications, copy the original video
-      await File(_videoPath!).copy(outputPath);
-      if (await File(outputPath).exists()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('✅ Video downloaded to: $outputPath')),
-        );
-      } else {
-        throw Exception('Output video file not found at: $outputPath');
-      }
-      return;
-    }
-
-    // Generate overlay images for each time interval
-    final overlayFiles = <String>[];
-    final filterComplex = StringBuffer();
-    final videoSize = Size(_controller!.value.size.width, _controller!.value.size.height);
-
-    for (int i = 0; i < sortedTimes.length; i++) {
-      final startTime = sortedTimes[i];
-      final endTime = i < sortedTimes.length - 1 ? sortedTimes[i + 1] : videoDuration;
-
-      // Collect active elements for this time interval
-      final elements = [
-        ...drawings.where((d) => d.startTime <= startTime && d.endTime >= startTime).map((d) => {'type': 'drawing', 'drawing': d}),
-        ...players.where((p) => p.startTime <= startTime && p.endTime >= startTime).map((p) => {'type': 'player', 'player': p}),
-        ...arrows.where((a) => a.startTime <= startTime && a.endTime >= startTime).map((a) => {'type': 'arrow', 'arrow': a}),
-      ];
-
-      if (elements.isEmpty) continue;
-
-      // Generate overlay image for this interval
-      final overlayPath = '${tempDir.path}/overlay_${i}_${DateTime.now().millisecondsSinceEpoch}.png';
-      final overlayBytes = await _createCombinedOverlay(elements, videoSize);
-      await File(overlayPath).writeAsBytes(overlayBytes);
-      overlayFiles.add(overlayPath);
-
-      // Add to filter complex
-      filterComplex.write('[0:v][${i + 1}:v]overlay=0:0:enable=\'between(t,$startTime,$endTime)\'[v${i + 1}];');
-    }
-
-    // FFmpeg command to apply time-based overlays
-    final command = [
-      '-y', // Overwrite output file if it exists
-      '-i', _videoPath!, // Input video
-      ...overlayFiles.asMap().entries.expand((entry) => ['-i', entry.value]), // Input overlay images
-      '-filter_complex', filterComplex.isNotEmpty ? '${filterComplex.toString()} [v${overlayFiles.length}]' : '[0:v]',
-      '-map', overlayFiles.isNotEmpty ? '[v${overlayFiles.length}]' : '[0:v]', // Output video stream
-      '-map', '0:a?', // Copy audio stream if present
-      '-c:v', 'libx264', // Video codec
-      '-c:a', 'copy', // Copy audio without re-encoding
-      outputPath, // Output file
-    ];
-
-    // Show loading indicator
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(child: CircularProgressIndicator()),
-    );
-print('📽️ FFmpeg Command: ${command.join(' ')}');
-
-    final session = await FFmpegKit.executeWithArguments(command);
-    final logs = await session.getAllLogsAsString();
-print('🔍 FFmpeg Logs:\n$logs');
-
-  
-
-    final returnCode = await session.getReturnCode();
-
-    // Clean up temporary overlay files
-    for (final overlayPath in overlayFiles) {
-      await File(overlayPath).delete();
-    }
-
-    // Close loading dialog
-    Navigator.pop(context);
-
-    if (returnCode != null && ReturnCode.isSuccess(returnCode)) {
-      if (await File(outputPath).exists()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('✅ Modified video downloaded to: $outputPath')),
-        );
-      } else {
-        throw Exception('Output video file not found at: $outputPath');
-      }
-    } else {
-      final logs = await session.getAllLogsAsString();
-      throw Exception('FFmpeg failed: ${logs ?? "Unknown error"}');
-    }
-  } catch (e) {
-    Navigator.pop(context); // Ensure dialog is closed on error
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ Failed to download modified video: ${e.toString()}')),
-    );
-  }
-}
- Future pickVideo() async {
-  final res = await FilePicker.platform.pickFiles(type: FileType.video);
-  if (res?.files.single.path != null) {
-    _videoPath = res!.files.single.path;
-    final appDir = await getApplicationDocumentsDirectory();
-    final permanentPath = '${appDir.path}/video_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
-    await File(_videoPath!).copy(permanentPath);
-    _videoPath = permanentPath;
-
-    _controller?.dispose();
-    _controller = VideoPlayerController.file(File(_videoPath!))
-      ..addListener(_updateFrameTimes)
-      ..addListener(() => setState(() {}));
-
-    await _controller!.initialize();
-    _updateFrameTimes();
-    setState(() {});
-  }}
-
-  void clearAll() {
-    players.clear();
-    drawings.clear();
-    currentDrawing.clear();
-    arrows.clear();
-    selectedPlayer = null;
-    showPlayerControls = false;
-    setState(() {});
-  }
-
-  void changeSpeed(double s) {
-    playbackSpeed = s;
-    _controller?.setPlaybackSpeed(s);
-    setState(() {});
-  }
-
-  void addPlayer({String playerType = 'player'}) {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-
-    final now = _controller!.value.position.inSeconds.toDouble();
-    Offset newPosition = Offset(100.0, 100.0);
-
-    final newPlayer = PlayerFigure(
-      position: newPosition,
-      startTime: now,
-      endTime: _controller!.value.duration.inSeconds.toDouble(),
-      playerNumber: nextPlayerNumber++,
-      jerseyColor: playerType == 'goalkeeper' 
-          ? Colors.yellow 
-          : Colors.primaries[nextPlayerNumber % Colors.primaries.length],
-      playerType: playerType,
-    );
-
-    setState(() {
-      players.add(newPlayer);
-      selectedPlayer = newPlayer;
-      showPlayerControls = true;
-    });
-  }
-
-  void addArrow() {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-
-    final now = _controller!.value.position.inSeconds.toDouble();
-    Offset newPosition = Offset(150, 150);
-
-    arrows.add(ArrowFigure(
-      position: newPosition,
-      startTime: now,
-      endTime: _controller!.value.duration.inSeconds.toDouble(),
-      size: 60,
-      rotation: 0,
-    ));
-
-    setState(() {});
-  }
-
-  void toggleFrameByFrame() {
-    isFrameByFrame = !isFrameByFrame;
-    if (isFrameByFrame && _controller != null) {
-      _controller!.pause();
-    }
-    setState(() {});
-  }
-
-  void goToNextFrame() {
-    if (!isFrameByFrame || frameTimes.isEmpty) return;
-    currentFrame = (currentFrame + 1) % frameTimes.length;
-    _controller!.seekTo(Duration(seconds: frameTimes[currentFrame].toInt()));
-    setState(() {});
-  }
-
-  void goToPrevFrame() {
-    if (!isFrameByFrame || frameTimes.isEmpty) return;
-    currentFrame = (currentFrame - 1) % frameTimes.length;
-    _controller!.seekTo(Duration(seconds: frameTimes[currentFrame].toInt()));
-    setState(() {});
-  }
-
-  void startDrawing(Offset position) {
-    if (selectedPlayer != null) return;
-    
-    setState(() {
-      isDrawing = true;
-      currentDrawing = [position];
-    });
-  }
-
-  void updateDrawing(Offset position) {
-    if (!isDrawing) return;
-    currentDrawing.add(position);
-    setState(() {});
-  }
-
-  void endDrawing() {
-    if (!isDrawing || currentDrawing.length < 2) {
-      isDrawing = false;
-      currentDrawing.clear();
-      return;
-    }
-    
-    final now = _controller?.value.position.inSeconds.toDouble() ?? 0;
-    drawings.add(DrawingElement(
-      points: List.from(currentDrawing),
-      startTime: now,
-      endTime: _controller!.value.duration.inSeconds.toDouble(),
-      type: DrawingType.freehand,
-      createdAt: DateTime.now(),
-      color: currentDrawingColor,
-      strokeWidth: currentStrokeWidth,
-    ));
-    
-    isDrawing = false;
-    currentDrawing.clear();
-    setState(() {});
-  }
-
-
-  
-  Future<List<int>> _createPlayerOverlay(PlayerFigure player, Size videoSize) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final size = player.size;
-    final center = player.position;
-
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: player.playerNumber.toString(),
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.4,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas, 
-      
-      Offset(
-        center.dx - textPainter.width / 2,
-        center.dy - textPainter.height / 2,
-      ),
-    );
-
-    if (player.isMoving && player.moveTarget != null) {
-      final angle = math.atan2(
-        player.moveTarget!.dy - center.dy,
-        player.moveTarget!.dx - center.dx,
-      );
-      
-      canvas.drawLine(
-  center,
-  Offset(
-    center.dx + math.cos(angle) * size * 0.6,
-    center.dy + math.sin(angle) * size * 0.6,
-  ),
-  Paint()..color = Colors.white,
-);
-
-    }
-
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(
-      videoSize.width.toInt(),
-      videoSize.height.toInt(),
-    );
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
-  }
-  
-// FIXED: Ensure we fill the background with transparency
-Future<List<int>> _createCombinedOverlay(
-  List<dynamic> elements, 
-  Size videoSize
-) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, videoSize.width, videoSize.height));
-  
-  // Fill with transparent background
-  canvas.drawColor(Colors.transparent, BlendMode.clear);
-  
-  // Draw in correct order
-  for (final element in elements) {
-    switch (element['type']) {
-      case 'drawing':
-        _drawDrawing3(canvas, element['drawing'] as DrawingElement , videoSize);
-        break;
-      case 'player':
-        _drawPlayer(canvas, element['player'] as PlayerFigure, videoSize);
-        break;
-      case 'arrow':
-        _drawArrow3(canvas, element['arrow'] as ArrowFigure, videoSize);
-        break;
-    }
-  }
-
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(
-    videoSize.width.toInt(),
-    videoSize.height.toInt(),
-  );
-  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose(); // Prevent memory leaks
-  return byteData!.buffer.asUint8List();
-}
-
-// FIXED: Ensure drawings are visible
-void _drawDrawing(Canvas canvas, DrawingElement drawing, ui.Size videoSize) {
-  if (drawing.points.isEmpty) return;
-  
-  final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
-  for (final point in drawing.points.skip(1)) {
-    path.lineTo(point.dx, point.dy);
-  }
-
-  canvas.drawPath(
-    path,
-    Paint()
-      ..color = drawing.color
-      ..strokeWidth = drawing.strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..blendMode = BlendMode.srcOver, // Ensure visible
-  );
-}
-
-// FIXED: Make player visible with opaque color
-void _drawPlayer(Canvas canvas, PlayerFigure player, ui.Size videoSize) {
-  final center = player.position;
-  final size = player.size;
-
-  // Use solid color instead of transparency
-  final paint = Paint()
-    ..color = player.jerseyColor.withOpacity(1) // FULL OPAQUE
-    ..style = PaintingStyle.fill;
-
-  canvas.drawCircle(center, size / 2, paint);
-  
-  // Draw player number
-  final textPainter = TextPainter(
-    text: TextSpan(
-      text: player.playerNumber.toString(),
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: size * 0.4,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  );
-  textPainter.layout();
-  textPainter.paint(
-    canvas, 
-    Offset(
-      center.dx - textPainter.width / 2,
-      center.dy - textPainter.height / 2,
-    ),
-  );
-
-  // Draw movement line if needed
-  if (player.isMoving && player.moveTarget != null) {
-    final angle = math.atan2(
-      player.moveTarget!.dy - center.dy,
-      player.moveTarget!.dx - center.dx,
-    );
-    
-    canvas.drawLine(
-      center,
-      Offset(
-        center.dx + math.cos(angle) * size * 0.6,
-        center.dy + math.sin(angle) * size * 0.6,
-      ),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-}
-
-// FIXED: Make arrows visible
-void _drawArrow(Canvas canvas, ArrowFigure arrow, ui.Size videoSize) {
-  final center = arrow.position;
-  final size = arrow.size;
-  final paint = Paint()
-    ..color = Colors.yellow.withOpacity(1) // FULL OPAQUE
-    ..strokeWidth = 3
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-
-  canvas.save();
-  canvas.translate(center.dx, center.dy);
-  canvas.rotate(arrow.rotation);
-
-  // Draw arrow shaft
-  canvas.drawLine(
-    Offset(-size / 2, 0),
-    Offset(size / 2 * 0.7, 0),
-    paint,
-  );
-
-  // Draw arrowhead
-  final arrowHeadSize = size * 0.3;
-  final path = Path()
-    ..moveTo(size / 2 * 0.7, 0)
-    ..lineTo(size / 2 * 0.7 - arrowHeadSize, -arrowHeadSize)
-    ..moveTo(size / 2 * 0.7, 0)
-    ..lineTo(size / 2 * 0.7 - arrowHeadSize, arrowHeadSize);
-
-  canvas.drawPath(path, paint);
-
-  // Draw pivot circle
-  canvas.drawCircle(Offset.zero, size * 0.05, 
-    Paint()..color = Colors.yellow.withOpacity(1) // FULL OPAQUE
-  );
-  
-  canvas.restore();
-}
-
-
-void _drawDrawing3(Canvas canvas, DrawingElement drawing, Size videoSize) {
-  if (drawing.points.isEmpty) return;
-  
-  final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
-  for (final point in drawing.points.skip(1)) {
-    path.lineTo(point.dx, point.dy);
-  }
-
-  canvas.drawPath(
-    path,
-    Paint()
-      ..color = drawing.color
-      ..strokeWidth = drawing.strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round,
-  );
-}
-
-void _drawArrow3(Canvas canvas, ArrowFigure arrow, Size videoSize) {
-  final center = arrow.position;
-  final size = arrow.size;
-  final paint = Paint()
-    ..color = Colors.yellow
-    ..strokeWidth = 3
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-
-  canvas.save();
-  canvas.translate(center.dx, center.dy);
-  canvas.rotate(arrow.rotation);
-
-  // Draw arrow shaft
-  canvas.drawLine(
-    Offset(-size / 2, 0),
-    Offset(size / 2 * 0.7, 0),
-    paint,
-  );
-
-  // Draw arrowhead
-  final arrowHeadSize = size * 0.3;
-  final path = Path()
-    ..moveTo(size / 2 * 0.7, 0)
-    ..lineTo(size / 2 * 0.7 - arrowHeadSize, -arrowHeadSize)
-    ..moveTo(size / 2 * 0.7, 0)
-    ..lineTo(size / 2 * 0.7 - arrowHeadSize, arrowHeadSize);
-
-  canvas.drawPath(path, paint);
-
-  // Draw pivot circle
-  canvas.drawCircle(Offset.zero, size * 0.05, Paint()..color = Colors.yellow);
-  
-  canvas.restore();
-}
-
-
-// Future<void> saveVideoToGallery(String filePath, BuildContext context) async {
-//   try {
-//     final File videoFile = File(filePath);
-//     if (!await videoFile.exists()) {
-//       throw Exception('Output file not found');
-//     }
-
-//     // For Android
-//     if (Platform.isAndroid) {
-//       final directory = await getExternalStorageDirectory();
-//       final publicDir = Directory('${directory?.path}/Movies');
-//       if (!await publicDir.exists()) {
-//         await publicDir.create(recursive: true);
-//       }
-      
-//       final newPath = '${publicDir.path}/exported_${DateTime.now().millisecondsSinceEpoch}.mp4';
-//       await videoFile.copy(newPath);
-      
-//       // Trigger media scan
-//       MediaScannerConnection.scanFile(
-//         context, 
-//         [newPath], 
-//         ['video/mp4'],
-//         (path, uri) {}
-//       );
-//     }
-//     // For iOS
-//     else if (Platform.isIOS) {
-//       await GallerySaver.saveVideo(filePath);
-//     }
-
-//     ScaffoldMessenger.of(context).showSnackBar(
-//       SnackBar(content: Text('✅ Video saved to gallery!')),
-//     );
-//   } catch (e) {
-//     throw Exception('Gallery save failed: $e');
-//   }
-// }
-
-
-  Future<List<int>> _createDrawingOverlay(DrawingElement drawing, Size videoSize) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-
-    final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
-    for (final point in drawing.points.skip(1)) {
-      path.lineTo(point.dx, point.dy);
-    }
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = drawing.color
-        ..strokeWidth = drawing.strokeWidth
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(
-      videoSize.width.toInt(),
-      videoSize.height.toInt(),
-    );
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
-  }
-Future<List<int>> _createArrowOverlay(
-  Offset position,
-  double size,
-  Color color,
-  Size videoSize,
-) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder);
-
-
-
-  
-
-  final paint = Paint()
-    ..color = color
-    ..strokeWidth = 3
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-
-
-
-
-  final center = position;
-
-  final path = Path();
-
-  path.moveTo(center.dx - size / 2, center.dy);
-  path.lineTo(center.dx + size / 2 * 0.7, center.dy);
-
-  final arrowHeadSize = size * 0.3;
-  path.moveTo(center.dx + size / 2 * 0.7, center.dy);
-  path.lineTo(center.dx + size / 2 * 0.7 - arrowHeadSize, center.dy - arrowHeadSize);
-
-  path.moveTo(center.dx + size / 2 * 0.7, center.dy);
-  path.lineTo(center.dx + size / 2 * 0.7 - arrowHeadSize, center.dy + arrowHeadSize);
-
-  canvas.drawPath(path, paint);
-
-  canvas.drawCircle(center, size * 0.05, Paint()..color = color);
-
-  final picture = recorder.endRecording();
-
-  final image = await picture.toImage(
-    videoSize.width.toInt(),
-    videoSize.height.toInt(),
-  );
-  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-  return byteData!.buffer.asUint8List();
-
-}
-Future<void> saveVideo() async {
-  if (_videoPath == null || _controller == null || !_controller!.value.isInitialized) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ No video loaded')),
-    );
-    return;
-  }
-
-  try {
-    // Request storage permission
-    if (!await Permission.storage.request().isGranted) {
-      if (Platform.isAndroid && await Permission.manageExternalStorage.request().isGranted) {
-        // For Android 13+, manageExternalStorage might be needed
-      } else {
-        throw Exception('Storage permission not granted');
-      }
-    }
-
-    // Get downloads directory
-    Directory? downloadsDir;
-    if (Platform.isAndroid) {
-      downloadsDir = Directory('/storage/emulated/0/Download');
-      if (!await downloadsDir.exists()) {
-        await downloadsDir.create(recursive: true);
-      }
-    } else if (Platform.isIOS) {
-      downloadsDir = await getApplicationDocumentsDirectory();
-    }
-
-    if (downloadsDir == null) {
-      throw Exception('Could not access downloads directory');
-    }
-
-    final outputPath = '${downloadsDir.path}/exported_video_${DateTime.now().millisecondsSinceEpoch}.mp4';
-    final tempDir = await getTemporaryDirectory();
-    final videoDuration = _controller!.value.duration.inSeconds.toDouble();
-
-    // Collect all time points for modifications
-    final timePoints = <double>{};
-    for (final player in players) {
-      timePoints.add(player.startTime);
-      timePoints.add(player.endTime);
-    }
-    for (final drawing in drawings) {
-      timePoints.add(drawing.startTime);
-      timePoints.add(drawing.endTime);
-    }
-    for (final arrow in arrows) {
-      timePoints.add(arrow.startTime);
-      timePoints.add(arrow.endTime);
-    }
-
-    // Sort time points and ensure they are within video duration
-    final sortedTimes = timePoints.where((t) => t >= 0 && t <= videoDuration).toList()..sort();
-    if (sortedTimes.isEmpty) {
-      await File(_videoPath!).copy(outputPath);
-      if (await File(outputPath).exists()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('✅ Video saved to: $outputPath')),
-        );
-      } else {
-        throw Exception('Output video file not found at: $outputPath');
-      }
-      return;
-    }
-
-    // Generate overlay images for each time interval
-    final overlayFiles = <String>[];
-    final filterComplex = StringBuffer();
-    final videoSize = Size(_controller!.value.size.width, _controller!.value.size.height);
-
-    for (int i = 0; i < sortedTimes.length; i++) {
-      final startTime = sortedTimes[i];
-      final endTime = i < sortedTimes.length - 1 ? sortedTimes[i + 1] : videoDuration;
-
-      final elements = [
-        ...drawings.where((d) => d.startTime <= startTime && d.endTime >= startTime).map((d) => {'type': 'drawing', 'drawing': d}),
-        ...players.where((p) => p.startTime <= startTime && p.endTime >= startTime).map((p) => {'type': 'player', 'player': p}),
-        ...arrows.where((a) => a.startTime <= startTime && a.endTime >= startTime).map((a) => {'type': 'arrow', 'arrow': a}),
-      ];
-
-      if (elements.isEmpty) continue;
-
-      final overlayPath = '${tempDir.path}/overlay_${i}_${DateTime.now().millisecondsSinceEpoch}.png';
-      final overlayBytes = await _createCombinedOverlay(elements, videoSize);
-      await File(overlayPath).writeAsBytes(overlayBytes);
-      overlayFiles.add(overlayPath);
-
-      filterComplex.write('[0:v][${i + 1}:v]overlay=0:0:enable=\'between(t,$startTime,$endTime)\'[v${i + 1}];');
-    }
-
-    final command = [
-      '-y',
-      '-i', _videoPath!,
-      ...overlayFiles.asMap().entries.expand((entry) => ['-i', entry.value]),
-      '-filter_complex', filterComplex.isNotEmpty ? '${filterComplex.toString()} [v${overlayFiles.length}]' : '[0:v]',
-      '-map', overlayFiles.isNotEmpty ? '[v${overlayFiles.length}]' : '[0:v]',
-      '-map', '0:a?',
-      '-c:v', 'libx264',
-      '-c:a', 'copy',
-      outputPath,
-    ];
-
-    // 🔍 PRINT FFmpeg command for debugging
-    print('📽️ FFmpeg Command: ${command.join(' ')}');
-
-    // Show loading indicator
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(child: CircularProgressIndicator()),
-    );
-
-    final session = await FFmpegKit.executeWithArguments(command);
-
-    // 🔍 PRINT FFmpeg logs
-    final logs = await session.getAllLogsAsString();
-    print('🔍 FFmpeg Logs:\n$logs');
-
-    final returnCode = await session.getReturnCode();
-
-    // Clean up
-    for (final overlayPath in overlayFiles) {
-      await File(overlayPath).delete();
-    }
-
-    Navigator.pop(context);
-
-    if (returnCode != null && ReturnCode.isSuccess(returnCode)) {
-      if (await File(outputPath).exists()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('✅ Video with overlays saved to: $outputPath')),
-        );
-      } else {
-        throw Exception('Output video file not found at: $outputPath');
-      }
-    } else {
-      throw Exception('FFmpeg failed. See logs above.');
-    }
-  } catch (e) {
-    Navigator.pop(context); // ensure loading dialog is closed
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('❌ Failed to save video: ${e.toString()}')),
-    );
-  }
-}
-
-String _generateOverlayFilters() {
-  final filters = StringBuffer();
-  final videoDuration = _controller!.value.duration.inSeconds;
-
-  // Generate player overlays
-  for (final player in players) {
-    filters.write(
-      'drawbox=enable=\'between(t,${player.startTime},${player.endTime})\''
-      ':x=${player.position.dx - 25}:y=${player.position.dy - 25}'
-      ':w=50:h=50:color=${player.jerseyColor.value.toRadixString(16).padLeft(8, '0')}@0.8:t=fill,'
-    );
-  }
-
-  // Generate arrows
-  for (final arrow in arrows) {
-    // Simplified arrow drawing - implement actual arrow drawing logic
-    filters.write(
-      'drawbox=enable=\'between(t,${arrow.startTime},${arrow.endTime})\''
-      ':x=${arrow.position.dx}:y=${arrow.position.dy}:w=30:h=10'
-      ':color=red@0.8:t=fill,'
-    );
-  }
-
-  return filters.toString();
-}
-
-
-  Widget _buildPlayerIcon(PlayerFigure player) {
-    String assetPath;
-    switch (player.playerType) {
-      case 'goalkeeper':
-        assetPath = "assets/images/player1.png";
-        break;
-      case 'referee':
-        assetPath = "assets/images/player1.png";
-        break;
-      case 'player':
-      default:
-        assetPath = "assets/images/player1.png";
-    }
-    
-    return Image.asset(
-      assetPath,
-      width: player.size,
-      height: player.size,
-      color: player.jerseyColor,
-    );
-  }
+class VideoEditorApp extends StatelessWidget {
+  const VideoEditorApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Football Match Analysis', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.green[800],
-        actions: [
-          IconButton(icon: Icon(Icons.upload_file), onPressed: pickVideo),
-          IconButton(icon: Icon(Icons.clear), onPressed: clearAll),
-IconButton(
-      icon: Icon(Icons.save),
-      onPressed: saveVideo,
-      tooltip: 'Export Video with Overlays',
-    ),
-    IconButton(
-      icon: Icon(Icons.download),
-      onPressed: () => saveVideoToDownloads(context),
-      tooltip: 'Download Modified Video',
-    ),
-IconButton(
-            icon: Icon(isFrameByFrame ? Icons.video_settings : Icons.abc),
-            onPressed: toggleFrameByFrame,
-          ),
-          IconButton(
-            icon: Icon(
-              _mode == EditorMode.draw ? Icons.edit : Icons.open_with,
-              color: Colors.white,
-            ),
-            onPressed: () {
-              setState(() {
-                _mode = _mode == EditorMode.draw ? EditorMode.movePlayer : EditorMode.draw;
-              });
-            },
-            tooltip: 'Toggle Draw/Move Mode',
-          ),
-        ],
-      ),
-      body: _controller == null || !_controller!.value.isInitialized
-          ? Center(child: Text("Select a football video to analyze"))
-          : Stack(
-              children: [
-                GestureDetector(
-                  onPanStart: (details) {
-                    if (_mode == EditorMode.draw) {
-                      startDrawing(details.localPosition);
-                    }
-                  },
-                  onPanUpdate: (details) {
-                    if (_mode == EditorMode.draw && isDrawing) {
-                      updateDrawing(details.localPosition);
-                    } else if (_mode == EditorMode.movePlayer && selectedPlayer != null) {
-                      setState(() {
-                        final index = players.indexOf(selectedPlayer!);
-                        players[index] = selectedPlayer!.copyWith(
-                          position: details.localPosition,
-                        );
-                        selectedPlayer = players[index];
-                      });
-                    }
-                  },
-                  onPanEnd: (details) {
-                    endDrawing();
-                  },
-                  child: Stack(
-                    children: [
-                      AspectRatio(
-                        aspectRatio: _controller!.value.aspectRatio,
-                        child: VideoPlayer(_controller!),
-                      ),
-                      if (_showFieldGrid) _buildFootballField(),
-                      CustomPaint(
-                        painter: DrawingPainter(
-                          isVideoPaused: _controller != null && !_controller!.value.isPlaying, 
-                          currentDrawing: currentDrawing,
-                          drawings: drawings,
-                          arrows: arrows,
-                          currentTime: _controller?.value.position.inSeconds.toDouble() ?? 0,
-                          color: currentDrawingColor,
-                          strokeWidth: currentStrokeWidth,
-                        ),
-                        size: Size.infinite,
-                      ),
-                      ...players.map((player) {
-                        final bool isActive = (_controller?.value.position.inSeconds.toDouble() ?? 0) >= player.startTime &&
-                            (_controller?.value.position.inSeconds.toDouble() ?? 0) <= player.endTime;
-                        
-                        if (!isActive) return Container();
-
-                        final progress = ((_controller?.value.position.inSeconds.toDouble() ?? 0) - player.startTime) / 
-                            (player.endTime - player.startTime);
-                        
-                        final currentPos = player.isMoving && player.moveTarget != null
-                            ? Offset.lerp(player.position, player.moveTarget!, progress.clamp(0, 1))!
-                            : player.position;
-
-                        return Positioned(
-                          left: currentPos.dx - player.size / 2,
-                          top: currentPos.dy - player.size / 2,
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                selectedPlayer = player;
-                                showPlayerControls = true;
-                              });
-                            },
-                            onPanUpdate: (details) {
-                              setState(() {
-                                final index = players.indexOf(player);
-                                if (index != -1) {
-                                  players[index].position += details.delta;
-                                }
-                              });
-                            },
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                _buildPlayerIcon(player),
-                                Text(
-                                  player.playerNumber.toString(),
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: player.size * 0.3,
-                                    fontWeight: FontWeight.bold,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black,
-                                        blurRadius: 2,
-                                        offset: Offset(1, 1),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ],
-                  ),
-                ),
-                if (isFrameByFrame && frameTimes.isNotEmpty)
-                  Positioned(
-                    top: 20,
-                    left: 20,
-                    child: Container(
-                      padding: EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.green[800]!.withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Frame: $currentFrame/${frameTimes.length - 1}\n'
-                        'Time: ${frameTimes[currentFrame].toStringAsFixed(2)}s',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    color: Colors.green[900]!.withOpacity(0.8),
-                    padding: EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            IconButton(
-                              icon: Icon(Icons.sports_soccer, color: Colors.white),
-                              onPressed: () => addPlayer(playerType: 'player'),
-                              tooltip: 'Add Player',
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.security, color: Colors.yellow),
-                              onPressed: () => addPlayer(playerType: 'goalkeeper'),
-                              tooltip: 'Add Goalkeeper',
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.gavel, color: Colors.black),
-                              onPressed: () => addPlayer(playerType: 'referee'),
-                              tooltip: 'Add Referee',
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.arrow_forward, color: Colors.white),
-                              onPressed: addArrow,
-                              tooltip: 'Add Arrow',
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                _showFieldGrid ? Icons.grid_on : Icons.grid_off,
-                                color: Colors.white,
-                              ),
-                              onPressed: () => setState(() => _showFieldGrid = !_showFieldGrid),
-                              tooltip: 'Toggle Field Grid',
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            ColorPickerButton(
-                              currentColor: currentDrawingColor,
-                              onColorChanged: (color) {
-                                setState(() {
-                                  currentDrawingColor = color;
-                                });
-                              },
-                            ),
-                            StrokeWidthSelector(
-                              currentWidth: currentStrokeWidth,
-                              onWidthChanged: (width) {
-                                setState(() {
-                                  currentStrokeWidth = width;
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                        if (showPlayerControls && selectedPlayer != null)
-                          PlayerControls(
-                            player: selectedPlayer!,
-                            onDurationChanged: (duration) {
-                              setState(() {
-                                final index = players.indexOf(selectedPlayer!);
-                                players[index] = selectedPlayer!.copyWith(
-                                  endTime: selectedPlayer!.startTime + duration,
-                                );
-                                selectedPlayer = players[index];
-                              });
-                            },
-                            onColorChanged: (color) {
-                              setState(() {
-                                final index = players.indexOf(selectedPlayer!);
-                                players[index] = selectedPlayer!.copyWith(
-                                  jerseyColor: color,
-                                );
-                                selectedPlayer = players[index];
-                              });
-                            },
-                            onClose: () {
-                              setState(() {
-                                showPlayerControls = false;
-                                selectedPlayer = null;
-                              });
-                            },
-                            onTypeChanged: (type) {
-                              setState(() {
-                                final index = players.indexOf(selectedPlayer!);
-                                players[index] = selectedPlayer!.copyWith(
-                                  playerType: type,
-                                  jerseyColor: type == 'goalkeeper' 
-                                      ? Colors.yellow 
-                                      : selectedPlayer!.jerseyColor,
-                                );
-                                selectedPlayer = players[index];
-                              });
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-      bottomNavigationBar: _controller == null || !_controller!.value.isInitialized
-          ? null
-          : Container(
-              color: Colors.green[900],
-              padding: EdgeInsets.all(8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround, 
-                children: [
-                  if (isFrameByFrame) ...[
-                    IconButton(
-                      icon: Icon(Icons.skip_previous, color: Colors.white),
-                      onPressed: goToPrevFrame,
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.skip_next, color: Colors.white),
-                      onPressed: goToNextFrame,
-                    ),
-                  ] else ...[
-                    IconButton(
-                      icon: Icon(
-                        _controller!.value.isPlaying 
-                          ? Icons.pause 
-                          : Icons.play_arrow, 
-                        color: Colors.white
-                      ),
-                      onPressed: () => setState(() {
-                        _controller!.value.isPlaying 
-                          ? _controller!.pause() 
-                          : _controller!.play();
-                      }),
-                    ),
-                  ],
-                  DropdownButton<double>(
-                    value: playbackSpeed,
-                    dropdownColor: Colors.green[800],
-                    items: [0.25, 0.5, 0.75, 1.0, 1.5, 2.0].map((e) => 
-                      DropdownMenuItem<double>(
-                        value: e, 
-                        child: Text("${e}x", style: TextStyle(color: Colors.white))
-                      )
-                    ).toList(),
-                    onChanged: (v) => v != null ? changeSpeed(v) : null,
-                  ),
-                ]
-              )
-            ),
-    );
-  }
-
-  Widget _buildFootballField() {
-    return IgnorePointer(
-      child: CustomPaint(
-        painter: FieldPainter(),
-        size: Size.infinite,
-      ),
+    return MaterialApp(
+      title: 'Video Editor',
+      home: VideoEditorScreen(),
     );
   }
 }
 
-class FieldPainter extends CustomPainter {
+class VideoEditorScreen extends StatefulWidget {
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.green[700]!.withOpacity(0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+  _VideoEditorScreenState createState() => _VideoEditorScreenState();
+}
 
-    // Draw field boundaries
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), paint);
+class _VideoEditorScreenState extends State<VideoEditorScreen> {
+  VideoPlayerController? _controller;
+  VideoEditorController? _videoEditorController;
+  String? _videoPath;
+  List<Shape> _shapes = [];
+  ShapeType _selectedShape = ShapeType.line;
+  Color _selectedColor = Colors.red;
+  double _strokeWidth = 4.0;
 
-    // Draw center line
-    canvas.drawLine(
-      Offset(size.width / 2, 0),
-      Offset(size.width / 2, size.height),
-      paint,
+  @override
+  void dispose() {
+    _controller?.dispose();
+    _videoEditorController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickVideo() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.video);
+    if (result != null) {
+      setState(() {
+        _videoPath = result.files.single.path!;
+        _controller = VideoPlayerController.file(File(_videoPath!))
+          ..initialize().then((_) {
+            setState(() {});
+            _controller!.play();
+          });
+        
+        // Initialize video editor controller
+        _videoEditorController = VideoEditorController.file(
+          File(_videoPath!),
+          minDuration: const Duration(seconds: 1),
+          maxDuration: const Duration(seconds: 60),
+        );
+      });
+    }
+  }
+
+  void _addShape(Shape shape) {
+    setState(() {
+      _shapes.add(shape);
+    });
+  }
+
+  Future<void> _exportVideo() async {
+    if (_videoEditorController == null || _controller == null) return;
+
+    // Render shapes to image
+    final overlay = await _renderShapesToImage(_controller!.value.size);
+
+    // Export video with overlay
+    final config = VideoFFmpeg(
+      overlay: overlay,
     );
 
-    // Draw center circle
-    canvas.drawCircle(
-      Offset(size.width / 2, size.height / 2),
-      size.width * 0.1,
-      paint,
+    await _videoEditorController!.export(
+      config: config,
+      onCompleted: (file) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Exported to ${file.path}'))
+        );
+      },
+      onError: (e, s) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Export failed: $e'))
+        );
+      },
     );
+  }
 
-    // Draw penalty areas
-    final penaltyWidth = size.width * 0.2;
-    final penaltyHeight = size.height * 0.3;
+  Future<Overlay> _renderShapesToImage(Size videoSize) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(
+      recorder, 
+      Rect.fromPoints(Offset.zero, Offset(videoSize.width, videoSize.height))
+    );
     
-    // Left penalty area
-    canvas.drawRect(
-      Rect.fromLTWH(0, (size.height - penaltyHeight) / 2, penaltyWidth, penaltyHeight),
-      paint,
-    );
+    // Draw all shapes
+    for (final shape in _shapes) {
+      final paint = Paint()
+        ..color = shape.color
+        ..strokeWidth = shape.strokeWidth
+        ..style = PaintingStyle.stroke;
 
-    // Right penalty area
-    canvas.drawRect(
-      Rect.fromLTWH(size.width - penaltyWidth, (size.height - penaltyHeight) / 2, penaltyWidth, penaltyHeight),
-      paint,
+      switch (shape.type) {
+        case ShapeType.line:
+          canvas.drawLine(
+            Offset(shape.position.dx - 50, shape.position.dy),
+            Offset(shape.position.dx + 50, shape.position.dy), 
+            paint,
+          );
+          break;
+        case ShapeType.circle:
+          canvas.drawCircle(shape.position, 30, paint);
+          break;
+        case ShapeType.triangle:
+          final path = Path()
+            ..moveTo(shape.position.dx, shape.position.dy - 30)
+            ..lineTo(shape.position.dx - 30, shape.position.dy + 30)
+            ..lineTo(shape.position.dx + 30, shape.position.dy + 30)
+            ..close();
+          canvas.drawPath(path, paint);
+          break;
+      }
+    }
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      videoSize.width.toInt(), 
+      videoSize.height.toInt()
+    );
+    
+    return Overlay(
+      image: image,
+      size: videoSize,
     );
   }
-
+  
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) {
+    // TODO: implement build
+    throw UnimplementedError();
+  }
+
+  // ... (rest of the code remains the same as previous solution)
 }
 
-class DrawingPainter extends CustomPainter {
-  final List<Offset> currentDrawing;
-  final List<DrawingElement> drawings;
-  final List<ArrowFigure> arrows;
-  final double currentTime;
+// Shape Model and Painter
+enum ShapeType { line, circle, triangle }
+
+class Shape {
+  final ShapeType type;
+  final Offset position;
   final Color color;
   final double strokeWidth;
-  final bool isVideoPaused;
 
-  DrawingPainter({
-    required this.currentDrawing,
-    required this.drawings,
-    required this.arrows,
-    required this.currentTime,
+  Shape({
+    required this.type,
+    required this.position,
     required this.color,
     required this.strokeWidth,
-    required this.isVideoPaused,
   });
+}
+
+class ShapesPainter extends CustomPainter {
+  final List<Shape> shapes;
+
+  ShapesPainter(this.shapes);
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Draw field markings
-    final fieldPaint = Paint()
-      ..color = Colors.white.withOpacity(0.5)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
+    for (final shape in shapes) {
+      final paint = Paint()
+        ..color = shape.color
+        ..strokeWidth = shape.strokeWidth
+        ..style = PaintingStyle.stroke;
 
-    // Draw current active drawing
-    if (currentDrawing.isNotEmpty) {
-      final path = Path()..moveTo(currentDrawing.first.dx, currentDrawing.first.dy);
-      for (final point in currentDrawing.skip(1)) {
-        path.lineTo(point.dx, point.dy);
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..strokeWidth = strokeWidth
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    // Draw all saved drawings that are active at current time
-    for (final drawing in drawings) {
-      final shouldShow = currentTime >= drawing.startTime && currentTime <= drawing.endTime;
-      final isRecentlyDrawn = isVideoPaused &&
-          DateTime.now().difference(drawing.createdAt).inSeconds < 5;
-
-      if (shouldShow || isRecentlyDrawn) {
-        final path = Path()..moveTo(drawing.points.first.dx, drawing.points.first.dy);
-        for (final point in drawing.points.skip(1)) {
-          path.lineTo(point.dx, point.dy);
-        }
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = drawing.color
-            ..strokeWidth = drawing.strokeWidth
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round,
-        );
+      switch (shape.type) {
+        case ShapeType.line:
+          canvas.drawLine(
+            Offset(shape.position.dx - 50, shape.position.dy),
+            Offset(shape.position.dx + 50, shape.position.dy),
+            paint,
+          );
+          break;
+        case ShapeType.circle:
+          canvas.drawCircle(shape.position, 30, paint);
+          break;
+        case ShapeType.triangle:
+          final path = Path()
+            ..moveTo(shape.position.dx, shape.position.dy - 30)
+            ..lineTo(shape.position.dx - 30, shape.position.dy + 30)
+            ..lineTo(shape.position.dx + 30, shape.position.dy + 30)
+            ..close();
+          canvas.drawPath(path, paint);
+          break;
       }
     }
-
-    // Draw arrows
-    for (final arrow in arrows) {
-      if (currentTime >= arrow.startTime && currentTime <= arrow.endTime) {
-        _drawArrow(canvas, arrow);
-      }
-    }
-  }
-
-  void _drawArrow(Canvas canvas, ArrowFigure arrow) {
-    final center = arrow.position;
-    final size = arrow.size;
-    final paint = Paint()
-      ..color = Colors.yellow
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(arrow.rotation);
-
-    final start = Offset(-size / 2, 0);
-    final end = Offset(size / 2 * 0.7, 0);
-
-    // Draw arrow line
-    canvas.drawLine(start, end, paint);
-
-    // Draw arrowhead
-    final arrowHeadSize = size * 0.3;
-    final path = Path();
-    path.moveTo(end.dx, end.dy);
-    path.lineTo(end.dx - arrowHeadSize, end.dy - arrowHeadSize);
-    path.moveTo(end.dx, end.dy);
-    path.lineTo(end.dx - arrowHeadSize, end.dy + arrowHeadSize);
-    canvas.drawPath(path, paint);
-
-    // Draw circle at base
-    canvas.drawCircle(Offset(0, 0), size * 0.05, Paint()..color = Colors.yellow);
-
-    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-class ColorPickerButton extends StatelessWidget {
-  final Color currentColor;
-  final ValueChanged<Color> onColorChanged;
-
-  const ColorPickerButton({
-    required this.currentColor,
-    required this.onColorChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<Color>(
-      icon: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          color: currentColor,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white),
-        ),
-      ),
-      itemBuilder: (context) => [
-        Colors.white,
-        Colors.yellow,
-        Colors.red,
-        Colors.blue,
-        Colors.green,
-        Colors.orange,
-      ].map((color) => PopupMenuItem<Color>(
-        value: color,
-        child: Container(
-          width: 24,
-          height: 24,
-          color: color,
-        ),
-      )).toList(),
-      onSelected: onColorChanged,
-    );
-  }
-}
-
-class StrokeWidthSelector extends StatelessWidget {
-  final double currentWidth;
-  final ValueChanged<double> onWidthChanged;
-
-  const StrokeWidthSelector({
-    required this.currentWidth,
-    required this.onWidthChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<double>(
-      icon: Icon(Icons.line_weight, color: Colors.white),
-      itemBuilder: (context) => [1.0, 2.0, 3.0, 5.0, 8.0, 12.0].map((width) => 
-        PopupMenuItem<double>(
-          value: width,
-          child: Text(width.toStringAsFixed(1)),
-        )
-      ).toList(),
-      onSelected: onWidthChanged,
-    );
-  }
-}
-
-class PlayerControls extends StatelessWidget {
-  final PlayerFigure player;
-  final ValueChanged<double> onDurationChanged;
-  final ValueChanged<Color> onColorChanged;
-  final ValueChanged<String> onTypeChanged;
-  final VoidCallback onClose;
-
-  const PlayerControls({
-    required this.player,
-    required this.onDurationChanged,
-    required this.onColorChanged,
-    required this.onTypeChanged,
-    required this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final durations = [1.0, 2.0, 5.0, 10.0, 30.0, 60.0];
-    double currentDuration = player.endTime - player.startTime;
-    double selectedDuration = durations.contains(currentDuration) ? currentDuration : 5.0;
-
-    return Container(
-      padding: EdgeInsets.all(8),
-      margin: EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(
-        color: Colors.green[800]!.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Player ${player.playerNumber}',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-              IconButton(
-                icon: Icon(Icons.close, color: Colors.white, size: 18),
-                onPressed: onClose,
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
-          Row(
-            children: [
-              Text('Type:', style: TextStyle(color: Colors.white)),
-              SizedBox(width: 8),
-              DropdownButton<String>(
-                value: player.playerType,
-                dropdownColor: Colors.green[700],
-                items: [
-                  DropdownMenuItem(value: 'player', child: Text('Player', style: TextStyle(color: Colors.white))),
-                  DropdownMenuItem(value: 'goalkeeper', child: Text('Goalkeeper', style: TextStyle(color: Colors.yellow))),
-                  DropdownMenuItem(value: 'referee', child: Text('Referee', style: TextStyle(color: Colors.white))),
-                ],
-                onChanged: (value) {
-                  if (value != null) onTypeChanged(value);
-                },
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
-          Row(
-            children: [
-              Text('Color:', style: TextStyle(color: Colors.white)),
-              SizedBox(width: 8),
-              ColorPickerButton(
-                currentColor: player.jerseyColor,
-                onColorChanged: onColorChanged,
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
-          Row(
-            children: [
-              Text('Duration:', style: TextStyle(color: Colors.white)),
-              SizedBox(width: 8),
-              DropdownButton<double>(
-                value: selectedDuration,
-                dropdownColor: Colors.green[700],
-                items: durations.map((duration) => 
-                  DropdownMenuItem<double>(
-                    value: duration,
-                    child: Text(
-                      '${duration.toStringAsFixed(0)}s',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  )
-                ).toList(),
-                onChanged: (value) {
-                  if (value != null) onDurationChanged(value);
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-  
 }

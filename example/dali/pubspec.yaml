@@ -31,12 +31,16 @@ dependencies:
   path_provider: ^2.1.1
   http: ^1.0.0
   ffmpeg_kit_flutter_new: ^1.6.1
-  file_picker: ^10.1.9
+  file_picker: ^10.2.0
   flutter_colorpicker: ^1.1.0
   image_picker: ^1.1.2
   image: ^4.5.4
   permission_handler: ^12.0.0+1
-  saver_gallery: ^4.0.1
+  open_file: ^3.5.10
+  flutter_tailwindcss: ^0.0.3+1
+  ffmpeg_kit_flutter: ^6.0.3
+  path_drawing: ^1.0.1
+  video_editor: ^3.0.0
 
 dev_dependencies:
   flutter_test:
